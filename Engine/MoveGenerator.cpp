@@ -7,52 +7,40 @@
 MoveGenerator::MoveGenerator(Board& b) : board(b){
 }
 
-bool MoveGenerator::isSquareAttacked(Board& board, int square, PieceColor oppositeColor){
-    //mask for knights
-    uint64_t* knightBoard = board.getBoardOfType(Knight, oppositeColor);
-    if ((*knightBoard & knightAttacks[square]) != 0){
-        return true;
-    }
-
-    //pawns
+bool MoveGenerator::isSquareAttacked(const Board& board, int square, PieceColor oppositeColor) {
     if (oppositeColor == white) {
-    if (BlackPawnAttacks[square] & *board.getBoardOfType(Pawn, white)) return true;
+        if (BlackPawnAttacks[square] & board.whitePawns)   return true;
+        if (knightAttacks[square]    & board.whiteKnights) return true;
+        if (kingAttacks[square]      & board.whiteKing)    return true;
+
+        uint64_t occ = board.whitePieces | board.blackPieces;
+
+        if (getBishopAttacks(square, occ) & (board.whiteBishops | board.whiteQueens)) return true;
+
+        if (getRookAttacks(square, occ)   & (board.whiteRooks   | board.whiteQueens)) return true;
     } else {
-        if (WhitePawnAttacks[square] & *board.getBoardOfType(Pawn, black)) return true;
+        if (WhitePawnAttacks[square] & board.blackPawns)   return true;
+        if (knightAttacks[square]    & board.blackKnights) return true;
+        if (kingAttacks[square]      & board.blackKing)    return true;
+
+        uint64_t occ = board.whitePieces | board.blackPieces;
+
+        if (getBishopAttacks(square, occ) & (board.blackBishops | board.blackQueens)) return true;
+        if (getRookAttacks(square, occ)   & (board.blackRooks   | board.blackQueens)) return true;
     }
 
-
-    //Bishops
-    uint64_t* bishopBoard = board.getBoardOfType(Bishop, oppositeColor);
-    uint64_t currentBishopAttacks = getBishopAttacks(square,(board.getCombinedBoard(white) | board.getCombinedBoard(black)));
-    if ((*bishopBoard & currentBishopAttacks) != 0){
-        return true;
-    }
-
-    //Rooks
-    uint64_t* rookBoard = board.getBoardOfType(Rook, oppositeColor);
-    uint64_t currentRookAttacks = getRookAttacks(square,(board.getCombinedBoard(white) | board.getCombinedBoard(black)));
-    if ((*rookBoard & currentRookAttacks) != 0){
-        return true;
-    }
-
-    //Queen
-    uint64_t* queenBoard = board.getBoardOfType(Queen, oppositeColor);
-    uint64_t currentQueenAttacks = getRookAttacks(square,(board.getCombinedBoard(white) | board.getCombinedBoard(black)))
-                                    |getBishopAttacks(square,(board.getCombinedBoard(white) | board.getCombinedBoard(black)));
-    if ((*queenBoard & currentQueenAttacks) != 0){
-        return true;
-    }
-
-    //King
-    uint64_t* kingBoard = board.getBoardOfType(King, oppositeColor);
-    if ((*kingBoard & kingAttacks[square]) != 0){
-        return true;
-    }
     return false;
 }
 
+void MoveGenerator::updateCombinedMasks(Board& board) { 
+    board.whitePieces = board.whitePawns | board.whiteRooks | board.whiteKnights | board.whiteBishops | board.whiteQueens | board.whiteKing;
+	board.blackPieces = board.blackPawns | board.blackRooks | board.blackKnights | board.blackBishops | board.blackQueens | board.blackKing;
+	board.allPieces = board.whitePieces | board.blackPieces;
+}
+
 void MoveGenerator::generatePseudoLegalMoves(Board& board, Move* moves, int& moveCount){
+    MoveGenerator::updateCombinedMasks(board);
+
     generateKingMoves<false>(board, moves,moveCount);
     generateKnightMoves<false>(board, moves,moveCount);
     generateRookMoves<false>(board, moves,moveCount);
@@ -62,6 +50,8 @@ void MoveGenerator::generatePseudoLegalMoves(Board& board, Move* moves, int& mov
 }
 
 void MoveGenerator::generateLegalMoves(Board& board, Move* moves, int& moveCount){
+    MoveGenerator::updateCombinedMasks(board);
+
     generateKingMoves<true>(board, moves,moveCount);
     generateKnightMoves<true>(board, moves,moveCount);
     generateRookMoves<true>(board, moves,moveCount);
@@ -74,8 +64,10 @@ void MoveGenerator::generateLegalMoves(Board& board, Move* moves, int& moveCount
 
 bool MoveGenerator::isLegal(Board& board, Move& move) {
     board.makeMove(move);
+    MoveGenerator::updateCombinedMasks(board);
     bool ans = !isSquareAttacked(board, board.getKingPosition(board.whiteToMove ? black : white),board.whiteToMove ? white : black);
     board.unmakeMove(move);
+    MoveGenerator::updateCombinedMasks(board);
     return ans;
 }
 
@@ -91,32 +83,26 @@ void MoveGenerator::generateKingMoves(Board& board, Move* moves, int& moveCount)
        //Generate castling moves
         if(board.whiteToMove){
             if((board.castlingRights & (1ULL << 1)) != 0 &&
-                board.getPieceTypeAtBit(1) == std::make_pair(None,white) &&
-                board.getPieceTypeAtBit(2) == std::make_pair(None,white) &&
-                board.getPieceTypeAtBit(3) == std::make_pair(None,white) && 
+                (WHITE_OOO_EMPTY_MASK & board.allPieces) == 0 &&
                 !isSquareAttacked(board, 4, black) &&
                 !isSquareAttacked(board, 3, black)){
                 MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(King,white,4,2), moveCount);
             }
             if((board.castlingRights & (1ULL << 0)) != 0 &&
-                board.getPieceTypeAtBit(5) == std::make_pair(None,white) &&
-                board.getPieceTypeAtBit(6) == std::make_pair(None,white) &&
+                (WHITE_OO_EMPTY_MASK & board.allPieces) == 0 &&
                 !isSquareAttacked(board, 4, black) &&
                 !isSquareAttacked(board, 5, black)){
                 MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(King,white,4,6), moveCount);
             }
         }else{
             if((board.castlingRights & (1ULL << 3)) != 0 &&
-                board.getPieceTypeAtBit(57) == std::make_pair(None,white) &&
-                board.getPieceTypeAtBit(58) == std::make_pair(None,white) &&
-                board.getPieceTypeAtBit(59) == std::make_pair(None,white) &&
+                (BLACK_OOO_EMPTY_MASK & board.allPieces) == 0 &&
                 !isSquareAttacked(board, 60, white) &&
                 !isSquareAttacked(board, 59, white)){
                 MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(King,black,60,58), moveCount);
             }
             if((board.castlingRights & (1ULL << 2)) != 0 &&
-                board.getPieceTypeAtBit(61) == std::make_pair(None,white) &&
-                board.getPieceTypeAtBit(62) == std::make_pair(None,white) &&
+                (BLACK_OO_EMPTY_MASK & board.allPieces) == 0 &&
                 !isSquareAttacked(board, 60, white) &&
                 !isSquareAttacked(board, 61, white)){
                 MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(King,black,60,62), moveCount);
@@ -141,6 +127,7 @@ void MoveGenerator::generateKingMoves(Board& board, Move* moves, int& moveCount)
 template <bool CheckLegal>
 void MoveGenerator::generateKnightMoves(Board& board, Move* moves, int& moveCount) {
     PieceColor color = board.whiteToMove == true ? white : black;
+    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
     uint64_t knightsBoard = color == white ? board.whiteKnights : board.blackKnights;
     
     while (knightsBoard){
@@ -153,7 +140,10 @@ void MoveGenerator::generateKnightMoves(Board& board, Move* moves, int& moveCoun
         while (currentKnightAttack){
             int targetAttack = __builtin_ctzll(currentKnightAttack);
             currentKnightAttack &= currentKnightAttack -1;
-            PieceType pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            PieceType pieceEatenType = None;
+            if (((1ULL << targetAttack) & enemyPieces) != 0) {
+                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            }
 
             Move moveToAdd = Move(Knight,color, targetSquare,targetAttack,None,pieceEatenType,false);
             MoveGenerator::tryToAddMove<CheckLegal>(board, moves, moveToAdd,moveCount);
@@ -166,6 +156,7 @@ void MoveGenerator::generateKnightMoves(Board& board, Move* moves, int& moveCoun
 template <bool CheckLegal>
 void MoveGenerator::generateRookMoves(Board& board, Move* moves, int& moveCount) {
     PieceColor color = board.whiteToMove == true ? white : black;
+    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
     uint64_t rookBoard = color == white ? board.whiteRooks : board.blackRooks;
     while (rookBoard){
         
@@ -176,7 +167,10 @@ void MoveGenerator::generateRookMoves(Board& board, Move* moves, int& moveCount)
         while (currentRookAttacks){
             int targetAttack = __builtin_ctzll(currentRookAttacks);
             currentRookAttacks &= currentRookAttacks -1;
-            PieceType pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            PieceType pieceEatenType = None;
+            if (((1ULL << targetAttack) & enemyPieces) != 0) {
+                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            }
 
             Move moveToAdd = Move(Rook,color, targetSquare,targetAttack,None,pieceEatenType,false);
 
@@ -188,6 +182,7 @@ void MoveGenerator::generateRookMoves(Board& board, Move* moves, int& moveCount)
 template <bool CheckLegal>
 void MoveGenerator::generateBishopMoves(Board& board, Move* moves, int& moveCount) {
     PieceColor color = board.whiteToMove == true ? white : black;
+    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
     uint64_t bishopBoard = color == white ? board.whiteBishops : board.blackBishops;
     while (bishopBoard){
         
@@ -198,7 +193,10 @@ void MoveGenerator::generateBishopMoves(Board& board, Move* moves, int& moveCoun
         while (currentBishopAttacks){
             int targetAttack = __builtin_ctzll(currentBishopAttacks);
             currentBishopAttacks &= currentBishopAttacks -1;
-            PieceType pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            PieceType pieceEatenType = None;
+            if (((1ULL << targetAttack) & enemyPieces) != 0) {
+                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            }
 
             Move moveToAdd = Move(Bishop,color, targetSquare,targetAttack,None,pieceEatenType,false);
 
@@ -210,6 +208,7 @@ void MoveGenerator::generateBishopMoves(Board& board, Move* moves, int& moveCoun
 template <bool CheckLegal>
 void MoveGenerator::generateQueenMoves(Board& board, Move* moves, int& moveCount) {
     PieceColor color = board.whiteToMove == true ? white : black;
+    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
     uint64_t queenBoard = color == white ? board.whiteQueens : board.blackQueens;
     while (queenBoard){
         
@@ -222,7 +221,10 @@ void MoveGenerator::generateQueenMoves(Board& board, Move* moves, int& moveCount
         while (currentQueenAttacks){
             int targetAttack = __builtin_ctzll(currentQueenAttacks);
             currentQueenAttacks &= currentQueenAttacks -1;
-            PieceType pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            PieceType pieceEatenType = None;
+            if (((1ULL << targetAttack) & enemyPieces) != 0) {
+                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            }
 
             Move moveToAdd = Move(Queen,color, targetSquare,targetAttack,None,pieceEatenType,false);
 
@@ -234,6 +236,7 @@ void MoveGenerator::generateQueenMoves(Board& board, Move* moves, int& moveCount
 template <bool CheckLegal>
 void MoveGenerator::generatePawnMoves(Board& board, Move* moves, int& moveCount) {
     PieceColor color = board.whiteToMove == true ? white : black;
+    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
     uint64_t pawnBoard = color == white ? board.whitePawns : board.blackPawns;
     while (pawnBoard){
         
@@ -243,7 +246,10 @@ void MoveGenerator::generatePawnMoves(Board& board, Move* moves, int& moveCount)
         while (pawnAttacks){
             int targetAttack = __builtin_ctzll(pawnAttacks);
             pawnAttacks &= pawnAttacks -1;
-            PieceType pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            PieceType pieceEatenType = None;
+            if (((1ULL << targetAttack) & enemyPieces) != 0) {
+                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
+            }
             if ((color == white && targetAttack > 55)  | (color == black && targetAttack < 8)){
                 for (int i = 1; i < 5; i++){
                     MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(Pawn,color, targetSquare,targetAttack,static_cast<PieceType>(i),pieceEatenType,targetAttack == board.enPassantSquare), moveCount);

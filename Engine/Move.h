@@ -12,8 +12,8 @@ public:
 	PieceType pieceType;
 	PieceColor pieceColor;
 
-	int from;
-    int to;
+	uint8_t from;
+    uint8_t to;
 
     PieceType promotionPiece;
     PieceType pieceEatenType;

@@ -1,6 +1,6 @@
 #pragma once
-
-enum PieceColor {
+#include <cstdint>
+enum PieceColor : uint8_t {
 	white,black
 };
 

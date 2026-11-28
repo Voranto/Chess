@@ -50,6 +50,17 @@ Also determined if the generation should be legal or pseudo-legal at compile tim
 4: [perft | randomPosition2 | depth 5] 88925224 nodes in 5.381s (16.5258 MNPS)
 5: [perft | randomPosition3 | depth 5] 142260067 nodes in 8.94197s (15.9093 MNPS)
 
+
+--- VerySleepy Analysis ---
+
+Found out that isSquareAttacked consumed 35% of my CPU time, so it was optimized. Now:
+
+1: [perft | startpos | depth 6] 119060324 nodes in 5.09453s (23.3702 MNPS)
+2: [perft | kiwipete | depth 5] 193690690 nodes in 7.74226s (25.0173 MNPS)
+3: [perft | randomPosition1 | depth 5] 113637574 nodes in 5.06637s (22.4298 MNPS)
+4: [perft | randomPosition2 | depth 5] 88925224 nodes in 3.69598s (24.06 MNPS)
+5: [perft | randomPosition3 | depth 5] 142260067 nodes in 5.82204s (24.4348 MNPS)
+
 Older versions
 
 # Chess Engine (Python Prototype)
