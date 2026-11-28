@@ -51,7 +51,12 @@ int main (int argc, char *argv[]) {
   MoveGenerator::initKingAttacks();
   MoveGenerator::initSlidingAttacks();
   MoveGenerator::initPawnAttacks();
+  Search::initOpeningTreeTXT();
+  if (!tb_init("../tablebases") ||TB_LARGEST == 0){
+      std::exception();
+  }
 
+  
   Board board = Board();
 
   if (!fenTable.contains(position)) {

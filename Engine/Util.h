@@ -1,3 +1,4 @@
+#pragma once
 std::vector<std::string> split(const std::string& str, const std::string& delim) {
     std::vector<std::string> tokens;
     size_t start = 0;
@@ -11,3 +12,4 @@ std::vector<std::string> split(const std::string& str, const std::string& delim)
     tokens.push_back(str.substr(start));
     return tokens;
 }
+

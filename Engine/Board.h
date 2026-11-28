@@ -107,7 +107,7 @@ public:
 
 	void parseFEN(std::string FEN);
 
-	int countMoves(int depth);
+	uint64_t countMoves(int depth);
 
 
 	void initZobristKeys();

@@ -21,7 +21,7 @@
 #include "Engine/TTEntry.h"
 #include "tbprobe.h"
 #include "GUI/MultiplayerChessGUI.h"
-bool DEBUG = false;
+
 sf::RenderWindow window;
 sf::Vector2f windowSize;
 void renderStartGUI();
@@ -34,22 +34,6 @@ void renderMultiplayerGameGUI(PieceColor color,sf::TcpSocket* socket);
 std::vector<uint8_t> serializeMove(const Move& move);
 Move deserializeMove(const uint8_t* data, size_t dataLength);
 sf::Font font;
-void printBitboard(uint64_t board) {
-    std::bitset<64> bits(board);
-    for (int rank = 7; rank >= 0; --rank) { // rank 8 to 1
-        for (int file = 0; file < 8; ++file) { // file a to h
-            int sq = rank * 8 + file; 
-            std::cout << bits[sq] << " ";
-        }
-        std::cout << std::endl;
-    }
-}
-
-bool comp(Move a, Move b){
-    return a.toString() < b.toString();
-}
-
-
 
 
 int main()
@@ -65,31 +49,18 @@ int main()
     
     
     std::srand(std::time(0));
-    if (DEBUG){
-        Board board = Board();
-        board.parseFEN("2r1kb1r/1Q2p1pp/2pBq3/1p3pR1/5P2/8/P4P1P/3R1K2 w k - 0 1");
-        board.whiteToMove = false;
-        board.castlingRights = 0;
-        Search searcher = Search();
-        std::cout << "Best move: " << searcher.findBestMoveIterative(board).toString() << std::endl;
-    }
-    else{
-        Board board = Board();
-        board.setStartingPosition();
-        board.enPassantSquare = -1;
-        MoveGenerator gen(board);
-        std::cout << "MOVES: " << board.countMoves(5) <<std::endl;
+    Board board = Board();
+    board.setStartingPosition();
 
-        window.create(sf::VideoMode::getDesktopMode(),"CHESS GAME",sf::Style::Default);
-        windowSize = sf::Vector2f(window.getSize().x, window.getSize().y);
+    window.create(sf::VideoMode::getDesktopMode(),"CHESS GAME",sf::Style::Default);
+    windowSize = sf::Vector2f(window.getSize().x, window.getSize().y);
 
-        window.setPosition(sf::Vector2i(0, 0));
-        if (!font.openFromFile("..\\assets\\font\\arial.ttf")){
-            throw std::invalid_argument("couldnt find file font arial");
-        }
-        window.setMouseCursorVisible(true);
-        renderStartGUI();
+    window.setPosition(sf::Vector2i(0, 0));
+    if (!font.openFromFile("..\\assets\\font\\arial.ttf")){
+        throw std::invalid_argument("couldnt find file font arial");
     }
+    window.setMouseCursorVisible(true);
+    renderStartGUI();
 }
 
 

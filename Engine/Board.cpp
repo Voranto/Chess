@@ -474,6 +474,10 @@ void Board::setStartingPosition() {
 	blackPieces = blackPawns | blackRooks | blackKnights | blackBishops | blackQueens | blackKing;
 	allPieces = whitePieces | blackPieces;
 
+	whiteToMove = true;
+	enPassantSquare = -1;
+	castlingRights = 15;
+
 }
 
 void Board::setTestingPosition(){
@@ -530,15 +534,20 @@ int Board::getKingPosition(PieceColor color) const{
 	return -1;
 }
 
-int Board::countMoves(int depth){
+uint64_t Board::countMoves(int depth){
 	if (depth == 0){return 1;}
 	
 	MoveGenerator gen(*this);
 	int moveCount = 0;
 	gen.generateLegalMoves(moves,moveCount,depth);
 	if (moveCount == 0){return 0;}
-	int c = 0;
+	
+	if (depth == 1) {
+        return static_cast<uint64_t>(moveCount);
+    }
 
+	uint64_t c = 0;
+	
 	for (int i = 0; i < moveCount; i++){
 		this->makeMove(moves[depth][i]);
 		c+= countMoves(depth - 1);
