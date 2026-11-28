@@ -462,7 +462,7 @@ void renderMultiplayerGameGUI(PieceColor color,sf::TcpSocket* socket) {
     MultiplayerChessGUI multiplayerGameGUI(color, board);
     multiplayerGameGUI.font = font;
     int moveCount = 0;
-    MoveGenerator::generateLegalMoves(board, moves[0],moveCount);
+    MoveGenerator::generateLegalMovesFast(board, moves[0],moveCount);
 
     sf::Vector2i boardOffset(500, 50);
     std::optional<Button> clickedButton = std::nullopt;

@@ -351,7 +351,7 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 
 				Move attemptedMove;
 				int moveCount = 0;
-				MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
+				MoveGenerator::generateLegalMovesFast(this->chessboard,moves[0],moveCount);
 				bool flag = false;
 				for (int i = 0; i < moveCount; i++){
 					Move currMove = moves[0][i];
@@ -371,7 +371,7 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 					this->clearSelectedPiece();
 
 					int moveCount = 0;
-					MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
+					MoveGenerator::generateLegalMovesFast(this->chessboard,moves[0],moveCount);
 					if (this->chessboard.whiteToMove) {
 				
 						if (moveCount == 0) {
@@ -416,7 +416,7 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 			centeredMousePos.y >= 0 && centeredMousePos.y <= this->squareSize * 8) {
 			Move attemptedMove;
 				int moveCount = 0;
-				MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
+				MoveGenerator::generateLegalMovesFast(this->chessboard,moves[0],moveCount);
 				bool flag = false;
 				for (int i = 0; i < moveCount; i++){
 					Move currMove = moves[0][i];
@@ -437,7 +437,7 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 					this->clearSelectedPiece();
 
 					int moveCount = 0;
-					MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
+					MoveGenerator::generateLegalMovesFast(this->chessboard,moves[0],moveCount);
 					if (this->chessboard.whiteToMove) {
 				
 						if (moveCount == 0) {
@@ -483,7 +483,7 @@ void MultiplayerChessGUI::drawSelectedPiecePossibilities(int clickEvent, sf::Ren
 	if (this->selectedPiece.pos == std::make_pair(-1, -1)) { return; }
 
 	int moveCount = 0;
-	MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
+	MoveGenerator::generateLegalMovesFast(this->chessboard,moves[0],moveCount);
 
 	sf::Vector2f circlePos;
 	Move move;

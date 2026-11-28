@@ -22,7 +22,7 @@ Move parseAlgebraic(std::string notation, Board board) {
 
     // Generate all legal moves for current position
     int moveCount = 0;
-    MoveGenerator::generateLegalMoves(board,moves[0], moveCount);
+    MoveGenerator::generateLegalMovesFast(board,moves[0], moveCount);
 
     // Handle castling
     if (notation == "O-O" || notation == "0-0") {
@@ -141,7 +141,7 @@ std::string parseAlgebraic(Move mv, Board board){
 
     // Generate all legal moves to detect disambiguation
     int moveCount = 0;
-    MoveGenerator::generateLegalMoves(board,moves[0], moveCount);
+    MoveGenerator::generateLegalMovesFast(board,moves[0], moveCount);
 
     std::string fromStr = Move::squareToString(mv.from);
     std::string toStr   = Move::squareToString(mv.to);
@@ -197,7 +197,7 @@ std::string parseAlgebraic(Move mv, Board board){
     Board temp = board;
     temp.makeMove(mv);
     int nextMoveCount = 0;
-    MoveGenerator::generateLegalMoves(temp, moves[0], nextMoveCount);
+    MoveGenerator::generateLegalMovesFast(temp, moves[0], nextMoveCount);
     bool kingInCheck = MoveGenerator::isSquareAttacked(board, board.getKingPosition(board.whiteToMove ? white : black),board.whiteToMove ? black : white);
     if (kingInCheck) {
         if (nextMoveCount == 0)
@@ -443,7 +443,7 @@ Move Search::findBestMove(Board& board, int depth) {
 
     // Otherwise, normal move gen logic
     int moveCount = 0;
-    MoveGenerator::generateLegalMoves(board,moves[depth], moveCount);
+    MoveGenerator::generateLegalMovesFast(board,moves[depth], moveCount);
 
     int bestScore = INT_MAX;
     Move bestMove;
@@ -483,7 +483,7 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
     }
 
     int moveCount = 0;
-    MoveGenerator::generateLegalMoves(board,moves[depth], moveCount);
+    MoveGenerator::generateLegalMovesFast(board,moves[depth], moveCount);
 
 
     // If no legal moves → checkmate or stalemate

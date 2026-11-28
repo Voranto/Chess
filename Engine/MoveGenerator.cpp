@@ -32,371 +32,6 @@ bool MoveGenerator::isSquareAttacked(const Board& board, int square, PieceColor 
     return false;
 }
 
-void MoveGenerator::generatePseudoLegalMoves(Board& board, Move* moves, int& moveCount){
-    generateKingMoves<false>(board, moves,moveCount);
-    generateKnightMoves<false>(board, moves,moveCount);
-    generateRookMoves<false>(board, moves,moveCount);
-    generateBishopMoves<false>(board, moves,moveCount);
-    generateQueenMoves<false>(board, moves,moveCount);
-    generatePawnMoves<false>(board, moves,moveCount);
-}
-
-void MoveGenerator::generateLegalMoves(Board& board, Move* moves, int& moveCount){
-    generateKingMoves<true>(board, moves,moveCount);
-    generateKnightMoves<true>(board, moves,moveCount);
-    generateRookMoves<true>(board, moves,moveCount);
-    generateBishopMoves<true>(board, moves,moveCount);
-    generateQueenMoves<true>(board, moves,moveCount);
-    generatePawnMoves<true>(board, moves,moveCount);
-}
-
-
-
-bool MoveGenerator::isLegal(Board& board, Move& move) {
-    board.makeMove(move);
-    bool ans = !isSquareAttacked(board, board.getKingPosition(board.whiteToMove ? black : white),board.whiteToMove ? white : black);
-    board.unmakeMove(move);
-    return ans;
-}
-
-//REMEMBER CASTLING
-template <bool CheckLegal>
-void MoveGenerator::generateKingMoves(Board& board, Move* moves, int& moveCount) {
-    PieceColor color = board.whiteToMove == true ? white : black;
-    uint64_t kingBoard = color == white ? board.whiteKing : board.blackKing;
-    
-    while (kingBoard){
-        int targetSquare = __builtin_ctzll(kingBoard);
-        kingBoard &= kingBoard -1 ;
-       //Generate castling moves
-        if(board.whiteToMove){
-            if((board.castlingRights & (1ULL << 1)) != 0 &&
-                (WHITE_OOO_EMPTY_MASK & board.allPieces) == 0 &&
-                !isSquareAttacked(board, 4, black) &&
-                !isSquareAttacked(board, 3, black)){
-                MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(King,white,4,2), moveCount);
-            }
-            if((board.castlingRights & (1ULL << 0)) != 0 &&
-                (WHITE_OO_EMPTY_MASK & board.allPieces) == 0 &&
-                !isSquareAttacked(board, 4, black) &&
-                !isSquareAttacked(board, 5, black)){
-                MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(King,white,4,6), moveCount);
-            }
-        }else{
-            if((board.castlingRights & (1ULL << 3)) != 0 &&
-                (BLACK_OOO_EMPTY_MASK & board.allPieces) == 0 &&
-                !isSquareAttacked(board, 60, white) &&
-                !isSquareAttacked(board, 59, white)){
-                MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(King,black,60,58), moveCount);
-            }
-            if((board.castlingRights & (1ULL << 2)) != 0 &&
-                (BLACK_OO_EMPTY_MASK & board.allPieces) == 0 &&
-                !isSquareAttacked(board, 60, white) &&
-                !isSquareAttacked(board, 61, white)){
-                MoveGenerator::tryToAddMove<CheckLegal>(board, moves, Move(King,black,60,62), moveCount);
-            }
-        }
-
-
-        uint64_t currentKingAttacks = kingAttacks[targetSquare];
-        //Mask for current pieces
-        currentKingAttacks &= ~(color == PieceColor::white ? board.whitePieces : board.blackPieces);
-        while (currentKingAttacks){
-            int targetAttack = __builtin_ctzll(currentKingAttacks);
-            currentKingAttacks &= currentKingAttacks -1;
-            PieceType pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
-
-            Move moveToAdd = Move(King,color, targetSquare,targetAttack,None,pieceEatenType,false);
-            MoveGenerator::tryToAddMove<CheckLegal>(board, moves, moveToAdd, moveCount);
-        }
-    }
-}
-
-template <bool CheckLegal>
-void MoveGenerator::generateKnightMoves(Board& board, Move* moves, int& moveCount) {
-    PieceColor color = board.whiteToMove == true ? white : black;
-    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
-    uint64_t knightsBoard = color == white ? board.whiteKnights : board.blackKnights;
-    
-    while (knightsBoard){
-        int targetSquare = __builtin_ctzll(knightsBoard);
-        knightsBoard &= knightsBoard -1 ;
-
-        uint64_t currentKnightAttack = knightAttacks[targetSquare];
-        //Mask for current pieces
-        currentKnightAttack &= ~(color == PieceColor::white ? board.whitePieces : board.blackPieces);
-        while (currentKnightAttack){
-            int targetAttack = __builtin_ctzll(currentKnightAttack);
-            currentKnightAttack &= currentKnightAttack -1;
-            PieceType pieceEatenType = None;
-            if (((1ULL << targetAttack) & enemyPieces) != 0) {
-                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
-            }
-
-            Move moveToAdd = Move(Knight,color, targetSquare,targetAttack,None,pieceEatenType,false);
-            MoveGenerator::tryToAddMove<CheckLegal>(board, moves, moveToAdd,moveCount);
-        }
-
-
-    }
-}
-
-template <bool CheckLegal>
-void MoveGenerator::generateRookMoves(Board& board, Move* moves, int& moveCount) {
-    PieceColor color = board.whiteToMove == true ? white : black;
-    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
-    uint64_t rookBoard = color == white ? board.whiteRooks : board.blackRooks;
-    while (rookBoard){
-        
-        int targetSquare = __builtin_ctzll(rookBoard);
-        rookBoard &= rookBoard -1 ;
-        uint64_t currentRookAttacks = getRookAttacks(targetSquare,board.allPieces);
-        currentRookAttacks &= ~(color == PieceColor::white ? board.whitePieces : board.blackPieces);
-        while (currentRookAttacks){
-            int targetAttack = __builtin_ctzll(currentRookAttacks);
-            currentRookAttacks &= currentRookAttacks -1;
-            PieceType pieceEatenType = None;
-            if (((1ULL << targetAttack) & enemyPieces) != 0) {
-                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
-            }
-
-            Move moveToAdd = Move(Rook,color, targetSquare,targetAttack,None,pieceEatenType,false);
-
-            MoveGenerator::tryToAddMove<CheckLegal>(board, moves, moveToAdd, moveCount);
-        }
-    }
-}
-
-template <bool CheckLegal>
-void MoveGenerator::generateBishopMoves(Board& board, Move* moves, int& moveCount) {
-    PieceColor color = board.whiteToMove == true ? white : black;
-    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
-    uint64_t bishopBoard = color == white ? board.whiteBishops : board.blackBishops;
-    while (bishopBoard){
-        
-        int targetSquare = __builtin_ctzll(bishopBoard);
-        bishopBoard &= bishopBoard -1 ;
-        uint64_t currentBishopAttacks = getBishopAttacks(targetSquare,board.allPieces);
-        currentBishopAttacks &= ~(color == PieceColor::white ? board.whitePieces : board.blackPieces);
-        while (currentBishopAttacks){
-            int targetAttack = __builtin_ctzll(currentBishopAttacks);
-            currentBishopAttacks &= currentBishopAttacks -1;
-            PieceType pieceEatenType = None;
-            if (((1ULL << targetAttack) & enemyPieces) != 0) {
-                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
-            }
-
-            Move moveToAdd = Move(Bishop,color, targetSquare,targetAttack,None,pieceEatenType,false);
-
-            MoveGenerator::tryToAddMove<CheckLegal>(board, moves, moveToAdd, moveCount);
-        }
-    }
-}
-
-template <bool CheckLegal>
-void MoveGenerator::generateQueenMoves(Board& board, Move* moves, int& moveCount) {
-    PieceColor color = board.whiteToMove == true ? white : black;
-    uint64_t enemyPieces = color == white ? board.blackPieces : board.whitePieces;
-    uint64_t queenBoard = color == white ? board.whiteQueens : board.blackQueens;
-    while (queenBoard){
-        
-        int targetSquare = __builtin_ctzll(queenBoard);
-        queenBoard &= queenBoard -1 ;
-        uint64_t currentQueenAttacks = getBishopAttacks(targetSquare,board.allPieces)
-                                        | getRookAttacks(targetSquare,board.allPieces);
-        
-        currentQueenAttacks &= ~(color == PieceColor::white ? board.whitePieces : board.blackPieces);
-        while (currentQueenAttacks){
-            int targetAttack = __builtin_ctzll(currentQueenAttacks);
-            currentQueenAttacks &= currentQueenAttacks -1;
-            PieceType pieceEatenType = None;
-            if (((1ULL << targetAttack) & enemyPieces) != 0) {
-                pieceEatenType = board.getPieceTypeAtBit(targetAttack).first;
-            }
-
-            Move moveToAdd = Move(Queen,color, targetSquare,targetAttack,None,pieceEatenType,false);
-
-            MoveGenerator::tryToAddMove<CheckLegal>(board, moves, moveToAdd, moveCount);
-        }
-    }
-}
-
-
-template <bool CheckLegal>
-void MoveGenerator::generatePawnMoves(Board& board, Move* moves, int& moveCount) {
-    constexpr uint64_t RANK_3     = 0x0000000000FF0000ULL;
-    constexpr uint64_t RANK_6     = 0x0000FF0000000000ULL;
-    constexpr uint64_t RANK_8     = 0xFF00000000000000ULL;
-    constexpr uint64_t RANK_1     = 0x00000000000000FFULL;
-    constexpr uint64_t NOT_FILE_A = 0xfefefefefefefefeULL;
-    constexpr uint64_t NOT_FILE_H = 0x7f7f7f7f7f7f7f7fULL;
-
-    uint64_t empty = ~(board.whitePieces | board.blackPieces);
-
-    if (board.whiteToMove) {
-        uint64_t pawns   = board.whitePawns;
-        uint64_t enemies = board.blackPieces;
-
-        // 1. Single & Double Pushes
-        uint64_t singlePush = (pawns << 8) & empty;
-        uint64_t doublePush = ((singlePush & RANK_3) << 8) & empty;
-
-        uint64_t quietPush = singlePush & ~RANK_8;
-        while (quietPush) {
-            int to = __builtin_ctzll(quietPush);
-            quietPush &= quietPush - 1;
-            tryToAddMove<CheckLegal>(board, moves, Move(Pawn, white, to - 8, to, None, None, false), moveCount);
-        }
-
-        while (doublePush) {
-            int to = __builtin_ctzll(doublePush);
-            doublePush &= doublePush - 1;
-            tryToAddMove<CheckLegal>(board, moves, Move(Pawn, white, to - 16, to, None, None, false), moveCount);
-        }
-
-        // 2. Push Promotions
-        uint64_t promoPush = singlePush & RANK_8;
-        while (promoPush) {
-            int to = __builtin_ctzll(promoPush);
-            promoPush &= promoPush - 1;
-            for (int p = 1; p < 5; p++) {
-                tryToAddMove<CheckLegal>(board, moves, Move(Pawn, white, to - 8, to, static_cast<PieceType>(p), None, false), moveCount);
-            }
-        }
-
-        // 3. Captures (Left = +7, Right = +9)
-        uint64_t capLeft  = ((pawns & NOT_FILE_A) << 7) & enemies;
-        uint64_t capRight = ((pawns & NOT_FILE_H) << 9) & enemies;
-
-        uint64_t quietCapLeft = capLeft & ~RANK_8;
-        while (quietCapLeft) {
-            int to = __builtin_ctzll(quietCapLeft);
-            quietCapLeft &= quietCapLeft - 1;
-            PieceType captured = board.getPieceTypeAtBit(to).first;
-            tryToAddMove<CheckLegal>(board, moves, Move(Pawn, white, to - 7, to, None, captured, false), moveCount);
-        }
-
-        uint64_t promoCapLeft = capLeft & RANK_8;
-        while (promoCapLeft) {
-            int to = __builtin_ctzll(promoCapLeft);
-            promoCapLeft &= promoCapLeft - 1;
-            PieceType captured = board.getPieceTypeAtBit(to).first;
-            for (int p = 1; p < 5; p++) {
-                tryToAddMove<CheckLegal>(board, moves, Move(Pawn, white, to - 7, to, static_cast<PieceType>(p), captured, false), moveCount);
-            }
-        }
-
-        uint64_t quietCapRight = capRight & ~RANK_8;
-        while (quietCapRight) {
-            int to = __builtin_ctzll(quietCapRight);
-            quietCapRight &= quietCapRight - 1;
-            PieceType captured = board.getPieceTypeAtBit(to).first;
-            tryToAddMove<CheckLegal>(board, moves, Move(Pawn, white, to - 9, to, None, captured, false), moveCount);
-        }
-
-        uint64_t promoCapRight = capRight & RANK_8;
-        while (promoCapRight) {
-            int to = __builtin_ctzll(promoCapRight);
-            promoCapRight &= promoCapRight - 1;
-            PieceType captured = board.getPieceTypeAtBit(to).first;
-            for (int p = 1; p < 5; p++) {
-                tryToAddMove<CheckLegal>(board, moves, Move(Pawn, white, to - 9, to, static_cast<PieceType>(p), captured, false), moveCount);
-            }
-        }
-
-        // 4. En Passant
-        if (board.enPassantSquare != -1) {
-            uint64_t epAttackers = pawns & BlackPawnAttacks[board.enPassantSquare];
-            while (epAttackers) {
-                int from = __builtin_ctzll(epAttackers);
-                epAttackers &= epAttackers - 1;
-                tryToAddMove<CheckLegal>(board, moves, Move(Pawn, white, from, board.enPassantSquare, None, Pawn, true), moveCount);
-            }
-        }
-    } else {
-        uint64_t pawns   = board.blackPawns;
-        uint64_t enemies = board.whitePieces;
-
-        // 1. Single & Double Pushes (Black pushes down: >> 8)
-        uint64_t singlePush = (pawns >> 8) & empty;
-        uint64_t doublePush = ((singlePush & RANK_6) >> 8) & empty;
-
-        uint64_t quietPush = singlePush & ~RANK_1;
-        while (quietPush) {
-            int to = __builtin_ctzll(quietPush);
-            quietPush &= quietPush - 1;
-            tryToAddMove<CheckLegal>(board, moves, Move(Pawn, black, to + 8, to, None, None, false), moveCount);
-        }
-
-        while (doublePush) {
-            int to = __builtin_ctzll(doublePush);
-            doublePush &= doublePush - 1;
-            tryToAddMove<CheckLegal>(board, moves, Move(Pawn, black, to + 16, to, None, None, false), moveCount);
-        }
-
-        // 2. Push Promotions (Rank 1)
-        uint64_t promoPush = singlePush & RANK_1;
-        while (promoPush) {
-            int to = __builtin_ctzll(promoPush);
-            promoPush &= promoPush - 1;
-            for (int p = 1; p < 5; p++) {
-                tryToAddMove<CheckLegal>(board, moves, Move(Pawn, black, to + 8, to, static_cast<PieceType>(p), None, false), moveCount);
-            }
-        }
-
-        // 3. Captures (Toward File H = >> 7, Toward File A = >> 9)
-        uint64_t capRight = ((pawns & NOT_FILE_H) >> 7) & enemies; // +1 file, -1 rank
-        uint64_t capLeft  = ((pawns & NOT_FILE_A) >> 9) & enemies; // -1 file, -1 rank
-
-        uint64_t quietCapRight = capRight & ~RANK_1;
-        while (quietCapRight) {
-            int to = __builtin_ctzll(quietCapRight);
-            quietCapRight &= quietCapRight - 1;
-            PieceType captured = board.getPieceTypeAtBit(to).first;
-            tryToAddMove<CheckLegal>(board, moves, Move(Pawn, black, to + 7, to, None, captured, false), moveCount);
-        }
-
-        uint64_t promoCapRight = capRight & RANK_1;
-        while (promoCapRight) {
-            int to = __builtin_ctzll(promoCapRight);
-            promoCapRight &= promoCapRight - 1;
-            PieceType captured = board.getPieceTypeAtBit(to).first;
-            for (int p = 1; p < 5; p++) {
-                tryToAddMove<CheckLegal>(board, moves, Move(Pawn, black, to + 7, to, static_cast<PieceType>(p), captured, false), moveCount);
-            }
-        }
-
-        uint64_t quietCapLeft = capLeft & ~RANK_1;
-        while (quietCapLeft) {
-            int to = __builtin_ctzll(quietCapLeft);
-            quietCapLeft &= quietCapLeft - 1;
-            PieceType captured = board.getPieceTypeAtBit(to).first;
-            tryToAddMove<CheckLegal>(board, moves, Move(Pawn, black, to + 9, to, None, captured, false), moveCount);
-        }
-
-        uint64_t promoCapLeft = capLeft & RANK_1;
-        while (promoCapLeft) {
-            int to = __builtin_ctzll(promoCapLeft);
-            promoCapLeft &= promoCapLeft - 1;
-            PieceType captured = board.getPieceTypeAtBit(to).first;
-            for (int p = 1; p < 5; p++) {
-                tryToAddMove<CheckLegal>(board, moves, Move(Pawn, black, to + 9, to, static_cast<PieceType>(p), captured, false), moveCount);
-            }
-        }
-
-        // 4. En Passant
-        if (board.enPassantSquare != -1) {
-            uint64_t epAttackers = pawns & WhitePawnAttacks[board.enPassantSquare];
-            while (epAttackers) {
-                int from = __builtin_ctzll(epAttackers);
-                epAttackers &= epAttackers - 1;
-                tryToAddMove<CheckLegal>(board, moves, Move(Pawn, black, from, board.enPassantSquare, None, Pawn, true), moveCount);
-            }
-        }
-    }
-}
-
-
 uint64_t MoveGenerator::knightAttacks[64] = {0};
 uint64_t MoveGenerator::kingAttacks[64] = {0};
 
@@ -755,14 +390,6 @@ uint64_t MoveGenerator::getPawnAttacks(Board& board, int square, uint64_t combin
     }
 }
 
-template <bool CheckLegal>
-void MoveGenerator::tryToAddMove(Board& board, Move* moves, Move mv, int& moveCount){
-    if constexpr (CheckLegal) {
-        if (!isLegal(board, mv)) return;
-    }
-    moves[moveCount++] = mv;
-}
-
 uint64_t MoveGenerator::BetweenBB[64][64] = {};
 uint64_t MoveGenerator::LineBB[64][64] = {};
 void MoveGenerator::initBetweenAndLine() {
@@ -877,7 +504,6 @@ void MoveGenerator::generateLegalFastImpl(Board& board, Move* moves, int& moveCo
     genPieceFast<Queen,  WhiteToMove>(board, info, moves, moveCount);
     genPawnsFast<WhiteToMove>(board, info, moves, moveCount);
 }
-
 namespace {
     constexpr uint64_t RANK_1 = 0x00000000000000FFULL, RANK_3 = 0x0000000000FF0000ULL;
     constexpr uint64_t RANK_6 = 0x0000FF0000000000ULL, RANK_8 = 0xFF00000000000000ULL;
@@ -984,6 +610,26 @@ void MoveGenerator::genPawnsMasked(const Board& board, uint64_t pawns, uint64_t 
 }
 
 template <bool White>
+bool MoveGenerator::epIsLegal(const Board& b, int from, int ep) {
+    const int capSq = White ? ep - 8 : ep + 8;
+    const uint64_t capBit = 1ULL << capSq;
+    const int ksq = __builtin_ctzll(White ? b.whiteKing : b.blackKing);
+
+    const uint64_t occ = (b.allPieces ^ (1ULL << from) ^ capBit) | (1ULL << ep);
+
+    const uint64_t ePawns   = (White ? b.blackPawns : b.whitePawns) & ~capBit;
+    const uint64_t eKnights = White ? b.blackKnights : b.whiteKnights;
+    const uint64_t eBQ = White ? (b.blackBishops | b.blackQueens) : (b.whiteBishops | b.whiteQueens);
+    const uint64_t eRQ = White ? (b.blackRooks   | b.blackQueens) : (b.whiteRooks   | b.whiteQueens);
+
+    if ((White ? WhitePawnAttacks[ksq] : BlackPawnAttacks[ksq]) & ePawns) return false;
+    if (knightAttacks[ksq] & eKnights) return false;
+    if (getBishopAttacks(ksq, occ) & eBQ) return false;
+    if (getRookAttacks(ksq, occ)   & eRQ) return false;
+    return true;
+}
+
+template <bool White>
 void MoveGenerator::genPawnsFast(Board& board, const PinInfo& info, Move* moves, int& moveCount) {
     constexpr PieceColor color = White ? white : black;
     const uint64_t pawns = White ? board.whitePawns : board.blackPawns;
@@ -999,7 +645,6 @@ void MoveGenerator::genPawnsFast(Board& board, const PinInfo& info, Move* moves,
         genPawnsMasked<White>(board, 1ULL << sq, info.checkMask & info.pinRay[sq], moves, moveCount);
     }
 
-    // En passant: still verified by make/unmake until Stage 6
     if (board.enPassantSquare != -1) {
         const int ep = board.enPassantSquare;
         uint64_t att = pawns & (White ? BlackPawnAttacks[ep] : WhitePawnAttacks[ep]);
@@ -1007,7 +652,7 @@ void MoveGenerator::genPawnsFast(Board& board, const PinInfo& info, Move* moves,
             int from = __builtin_ctzll(att);
             att &= att - 1;
             Move m(Pawn, color, from, ep, None, Pawn, true);
-            if (isLegal(board, m)) moves[moveCount++] = m;
+            if (MoveGenerator::epIsLegal<White>(board, m.from, m.to)) moves[moveCount++] = m;
         }
     }
 }

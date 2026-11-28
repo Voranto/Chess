@@ -27,10 +27,7 @@ class MoveGenerator{
 	public:
 		explicit MoveGenerator(Board& board);
 		
-		static void generateLegalMoves(Board& board, Move* moves, int& moveCount);
-		
 		static void generateLegalMovesFast(Board& board, Move* moves, int& moveCount);
-		
 		template<bool WhiteToMove> 
 		static void generateLegalFastImpl(Board& board, Move* moves, int& moveCount);
 
@@ -48,18 +45,14 @@ class MoveGenerator{
     	void generateCaptures(Move (*moves)[MAX_MOVES], int& moveCount) const;
 		static bool isSquareAttacked(const Board& board, int square, PieceColor oppositeColor);
 
-		static bool isLegal(Board& board, Move& move);
+		template <bool White>
+		static bool epIsLegal(const Board& b, int from, int ep);
 		//Initializers for lookups and magic
 		static void initKnightAttacks();
 		static void initKingAttacks();
 		static void initSlidingAttacks();
 		static void initPawnAttacks();
 		static void initBetweenAndLine();
-
-		template <bool CheckLegal>
-		static void tryToAddMove(Board& board, Move* moves, Move mv, int& moveCount);
-		
-
 	private:
     		Board& board;
 
@@ -86,25 +79,6 @@ class MoveGenerator{
 			static uint64_t BetweenBB[64][64]; // Represents squares strictly between a and b
 			static uint64_t LineBB[64][64]; // Represents the entire line formed by a and b
 
-    		// Piece-specific helpers
-			template <bool CheckLegal>
-    		static void generatePawnMoves(Board& board, Move* moves, int& moveCount);
-
-    		template <bool CheckLegal>
-			static void generateKnightMoves(Board& board, Move* moves, int& moveCount);
-
-			template <bool CheckLegal>
-			static void generateBishopMoves(Board& board, Move* moves, int& moveCount);
-
-    		template <bool CheckLegal>
-			static void generateRookMoves(Board& board, Move* moves, int& moveCount);
-
-    		template <bool CheckLegal>
-			static void generateQueenMoves(Board& board, Move* moves, int& moveCount);
-
-    		template <bool CheckLegal>
-			static void generateKingMoves(Board& board, Move* moves, int& moveCount);
-
 			static uint64_t generateRookMask(int sq);
 			static uint64_t generateBishopMask(int sq);
 			static  std::vector<uint64_t> generateOccupancies(uint64_t mask);
@@ -117,5 +91,6 @@ class MoveGenerator{
 			static uint64_t getPawnAttacks(Board& board, int square, uint64_t combinedSame, uint64_t combinedOpposite);
 
 			static void computePinInfo(const Board& board, PinInfo& info);
+			static void fillNeutralInfo(const Board& board, PinInfo& info);
 
 };
