@@ -436,7 +436,7 @@ Move Search::findBestMove(Board& board, int depth) {
             break;
         }
     }
-    if (flag && currNode->children.size() > 0){
+    if (board.moveHistory.size() > 0 && flag && currNode->children.size() > 0){
         int randomMove = std::rand() % currNode->children.size();
         return parseAlgebraic(currNode->children[randomMove].value,board);
     }
@@ -455,9 +455,7 @@ Move Search::findBestMove(Board& board, int depth) {
             bestScore = score;
             bestMove = moves[depth][i];
         }
-        std::cout << moves[depth][i].toString() << " " << score << std::endl;
     }
-    std::cout << "----------------------" << std::endl;
 
     return bestMove;
 }

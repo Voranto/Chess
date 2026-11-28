@@ -80,10 +80,10 @@ inline int mirrorSquare(int sq) {
 
 int Evaluator::evaluate(const Board& board){
     auto pst = [](const int* t, uint64_t bb, bool isWhite) {
-    int s = 0;
-    while (bb) { int sq = __builtin_ctzll(bb); bb &= bb - 1; s += t[isWhite ? (sq ^ 56) : sq]; }
-    return s;
-};
+        int s = 0;
+        while (bb) { int sq = __builtin_ctzll(bb); bb &= bb - 1; s += t[isWhite ? (sq ^ 56) : sq]; }
+        return s;
+    };
     
 
     int score = 0;

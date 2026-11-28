@@ -77,9 +77,7 @@ int main (int argc, char *argv[]) {
 
   if (mode == "search") {
     Search search = Search();
-    search.nodesSearched = 0;
-    search.findBestMove(board, depth);
-    nodes = search.nodesSearched;
+    search.findBestMoveIterative(board);
   }
   else if (mode == "perft") {
     nodes = board.countMoves(depth);
