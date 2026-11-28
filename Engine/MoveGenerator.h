@@ -8,25 +8,27 @@
 
 class MoveGenerator{
 	public:
-		explicit MoveGenerator(Board& board  , bool fast= true);
-
-		void generateLegalMoves(Move (*moves)[MAX_MOVES], int& moveCount, int currentDepth);
-		void generatePseudoLegalMoves(Move (*moves)[MAX_MOVES], int& moveCount , int currentDepth) const;
+		explicit MoveGenerator(Board& board);
+		
+		static void generateLegalMoves(Board& board, Move* moves, int& moveCount);
+		
+		static void generatePseudoLegalMoves(Board& board, Move* moves, int& moveCount);
     	void generateCaptures(Move (*moves)[MAX_MOVES], int& moveCount) const;
-		bool isSquareAttacked(int square, PieceColor oppositeColor) const;
+		static bool isSquareAttacked(Board& board, int square, PieceColor oppositeColor);
 
-		bool isLegal(Move& move);
+		static bool isLegal(Board& board, Move& move);
 		//Initializers for lookups and magic
 		static void initKnightAttacks();
 		static void initKingAttacks();
 		static void initSlidingAttacks();
 		static void initPawnAttacks();
+
+		template <bool CheckLegal>
+		static void tryToAddMove(Board& board, Move* moves, Move mv, int& moveCount);
 		
 
 	private:
     		Board& board;
-			bool fast;
-
 
 			static uint64_t knightAttacks[64]; // all squares a knight can jump to
 			static uint64_t kingAttacks[64];   // all squares a king can move to
@@ -49,13 +51,24 @@ class MoveGenerator{
 
 
 
-    // Piece-specific helpers
-    		void generatePawnMoves(Move (*moves)[MAX_MOVES], int& moveCount, int currentDepth) const;
-    		void generateKnightMoves(Move (*moves)[MAX_MOVES], int& moveCount, int currentDepth) const;
-			void generateBishopMoves(Move (*moves)[MAX_MOVES], int& moveCount, int currentDepth) const;
-    		void generateRookMoves(Move (*moves)[MAX_MOVES], int& moveCount, int currentDepth) const;
-    		void generateQueenMoves(Move (*moves)[MAX_MOVES], int& moveCount, int currentDepth) const;
-    		void generateKingMoves(Move (*moves)[MAX_MOVES], int& moveCount, int currentDepth) const;
+    		// Piece-specific helpers
+			template <bool CheckLegal>
+    		static void generatePawnMoves(Board& board, Move* moves, int& moveCount);
+
+    		template <bool CheckLegal>
+			static void generateKnightMoves(Board& board, Move* moves, int& moveCount);
+
+			template <bool CheckLegal>
+			static void generateBishopMoves(Board& board, Move* moves, int& moveCount);
+
+    		template <bool CheckLegal>
+			static void generateRookMoves(Board& board, Move* moves, int& moveCount);
+
+    		template <bool CheckLegal>
+			static void generateQueenMoves(Board& board, Move* moves, int& moveCount);
+
+    		template <bool CheckLegal>
+			static void generateKingMoves(Board& board, Move* moves, int& moveCount);
 
 			
 
@@ -75,6 +88,6 @@ class MoveGenerator{
 			static uint64_t getRookAttacks(int square, uint64_t occupancy);
 			static uint64_t getBishopAttacks(int square, uint64_t occupancy);
 			static uint64_t getQueenAttacks(int square, uint64_t occupancy);
-			uint64_t getPawnAttacks(int square, uint64_t combinedSame, uint64_t combinedOpposite) const;
+			static uint64_t getPawnAttacks(Board& board, int square, uint64_t combinedSame, uint64_t combinedOpposite);
 
 };

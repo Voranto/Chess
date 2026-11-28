@@ -350,9 +350,8 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 			if ((((combinedSameColorBoard) & (1ULL << oneDimensionalClick)) == 0)) {
 
 				Move attemptedMove;
-				MoveGenerator gen(this->chessboard);
 				int moveCount = 0;
-				gen.generateLegalMoves(moves,moveCount,0);
+				MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
 				bool flag = false;
 				for (int i = 0; i < moveCount; i++){
 					Move currMove = moves[0][i];
@@ -372,11 +371,11 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 					this->clearSelectedPiece();
 
 					int moveCount = 0;
-					gen.generateLegalMoves(moves,moveCount,0);
+					MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
 					if (this->chessboard.whiteToMove) {
 				
 						if (moveCount == 0) {
-							if (gen.isSquareAttacked(chessboard.getKingPosition(white),black)){
+							if (MoveGenerator::isSquareAttacked(chessboard, chessboard.getKingPosition(white),black)){
 								std::cout << "CHECKMATE: BLACK WINS" << std::endl;
 							}
 							else{
@@ -387,7 +386,7 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 					}
 					else {
 						if (moveCount == 0) {
-							if (gen.isSquareAttacked(chessboard.getKingPosition(black),white)){
+							if (MoveGenerator::isSquareAttacked(chessboard, chessboard.getKingPosition(black),white)){
 								std::cout << "CHECKMATE: WHITE WINS" << std::endl;
 							}
 							else{
@@ -416,9 +415,8 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 		if (centeredMousePos.x >= 0 && centeredMousePos.x <= this->squareSize * 8 &&
 			centeredMousePos.y >= 0 && centeredMousePos.y <= this->squareSize * 8) {
 			Move attemptedMove;
-				MoveGenerator gen(this->chessboard);
 				int moveCount = 0;
-				gen.generateLegalMoves(moves,moveCount,0);
+				MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
 				bool flag = false;
 				for (int i = 0; i < moveCount; i++){
 					Move currMove = moves[0][i];
@@ -439,11 +437,11 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 					this->clearSelectedPiece();
 
 					int moveCount = 0;
-					gen.generateLegalMoves(moves,moveCount,0);
+					MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
 					if (this->chessboard.whiteToMove) {
 				
 						if (moveCount == 0) {
-							if (gen.isSquareAttacked(chessboard.getKingPosition(white),black)){
+							if (MoveGenerator::isSquareAttacked(chessboard, chessboard.getKingPosition(white),black)){
 								std::cout << "CHECKMATE: BLACK WINS" << std::endl;
 							}
 							else{
@@ -454,7 +452,7 @@ void MultiplayerChessGUI::processClick(int clickEvent, sf::RenderWindow& window,
 					}
 					else {
 						if (moveCount == 0) {
-							if (gen.isSquareAttacked(chessboard.getKingPosition(black),white)){
+							if (MoveGenerator::isSquareAttacked(chessboard, chessboard.getKingPosition(black),white)){
 								std::cout << "CHECKMATE: WHITE WINS" << std::endl;
 							}
 							else{
@@ -485,8 +483,7 @@ void MultiplayerChessGUI::drawSelectedPiecePossibilities(int clickEvent, sf::Ren
 	if (this->selectedPiece.pos == std::make_pair(-1, -1)) { return; }
 
 	int moveCount = 0;
-	MoveGenerator gen(this->chessboard);
-	gen.generateLegalMoves(moves,moveCount,0);
+	MoveGenerator::generateLegalMoves(this->chessboard,moves[0],moveCount);
 
 	sf::Vector2f circlePos;
 	Move move;

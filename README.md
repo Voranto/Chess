@@ -24,7 +24,7 @@ For the current testing suite (using a Ryzen 7 + 16GB RAM). Note that this is on
 4: [perft | randomPosition2 | depth 5] 88925224 nodes in 7.72706s (11.5083 MNPS)
 5: [perft | randomPosition3 | depth 5] 142260067 nodes in 12.2683s (11.5957 MNPS)
 
---- Return moveCount.size() at depth 1 (easy fix) ---
+--- Return moveCount.size() at depth 1 in countMoves (easy fix) ---
 This gave roughly a 40% speedup
 
 1: [perft | startpos | depth 6] 119060324 nodes in 7.9545s (14.9677 MNPS)
@@ -32,6 +32,23 @@ This gave roughly a 40% speedup
 3: [perft | randomPosition1 | depth 5] 113637574 nodes in 7.51702s (15.1174 MNPS)
 4: [perft | randomPosition2 | depth 5] 88925224 nodes in 5.67341s (15.674 MNPS)
 5: [perft | randomPosition3 | depth 5] 142260067 nodes in 9.20232s (15.4591 MNPS)
+
+--- Check for legality of move inside move generation ---
+Also determined if the generation should be legal or pseudo-legal at compile time, to avoid branching
+
+1: [perft | startpos | depth 6] 119060324 nodes in 7.84076s (15.1848 MNPS)
+2: [perft | kiwipete | depth 5] 193690690 nodes in 12.2902s (15.7598 MNPS)
+3: [perft | randomPosition1 | depth 5] 113637574 nodes in 7.54569s (15.0599 MNPS)
+4: [perft | randomPosition2 | depth 5] 88925224 nodes in 5.52289s (16.1012 MNPS)
+5: [perft | randomPosition3 | depth 5] 142260067 nodes in 9.07993s (15.6675 MNPS)
+
+--- Made move generation static, instead of one object per node ---
+
+1: [perft | startpos | depth 6] 119060324 nodes in 7.87042s (15.1276 MNPS)
+2: [perft | kiwipete | depth 5] 193690690 nodes in 12.411s (15.6064 MNPS)
+3: [perft | randomPosition1 | depth 5] 113637574 nodes in 7.15551s (15.8811 MNPS)
+4: [perft | randomPosition2 | depth 5] 88925224 nodes in 5.381s (16.5258 MNPS)
+5: [perft | randomPosition3 | depth 5] 142260067 nodes in 8.94197s (15.9093 MNPS)
 
 Older versions
 

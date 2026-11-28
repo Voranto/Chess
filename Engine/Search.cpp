@@ -21,9 +21,8 @@ Move parseAlgebraic(std::string notation, Board board) {
         notation.pop_back();
 
     // Generate all legal moves for current position
-    MoveGenerator gen(board, true);
     int moveCount = 0;
-    gen.generateLegalMoves(moves, moveCount, 0);
+    MoveGenerator::generateLegalMoves(board,moves[0], moveCount);
 
     // Handle castling
     if (notation == "O-O" || notation == "0-0") {
@@ -141,9 +140,8 @@ std::string parseAlgebraic(Move mv, Board board){
     }
 
     // Generate all legal moves to detect disambiguation
-    MoveGenerator gen(board, true);
     int moveCount = 0;
-    gen.generateLegalMoves(moves, moveCount, 0);
+    MoveGenerator::generateLegalMoves(board,moves[0], moveCount);
 
     std::string fromStr = Move::squareToString(mv.from);
     std::string toStr   = Move::squareToString(mv.to);
@@ -198,10 +196,9 @@ std::string parseAlgebraic(Move mv, Board board){
     // (requires making the move on a copy of the board)
     Board temp = board;
     temp.makeMove(mv);
-    MoveGenerator after(temp, true);
     int nextMoveCount = 0;
-    after.generateLegalMoves(moves, nextMoveCount, 0);
-    bool kingInCheck = gen.isSquareAttacked(board.getKingPosition(board.whiteToMove ? white : black),board.whiteToMove ? black : white);
+    MoveGenerator::generateLegalMoves(temp, moves[0], nextMoveCount);
+    bool kingInCheck = MoveGenerator::isSquareAttacked(board, board.getKingPosition(board.whiteToMove ? white : black),board.whiteToMove ? black : white);
     if (kingInCheck) {
         if (nextMoveCount == 0)
             notation += '#';
@@ -445,9 +442,8 @@ Move Search::findBestMove(Board& board, int depth) {
     }
 
     // Otherwise, normal move gen logic
-    MoveGenerator gen(board);
     int moveCount = 0;
-    gen.generateLegalMoves(moves, moveCount, depth);
+    MoveGenerator::generateLegalMoves(board,moves[depth], moveCount);
 
     int bestScore = INT_MAX;
     Move bestMove;
@@ -486,15 +482,14 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
         return Evaluator::evaluate(board);
     }
 
-    MoveGenerator gen(board);
     int moveCount = 0;
-    gen.generateLegalMoves(moves, moveCount, depth);
+    MoveGenerator::generateLegalMoves(board,moves[depth], moveCount);
 
 
     // If no legal moves → checkmate or stalemate
     if (moveCount == 0) {
         // Convention: high negative if checkmated, 0 for stalemate
-        if (gen.isSquareAttacked(board.getKingPosition(board.whiteToMove ? white : black), board.whiteToMove ? black : white) ){
+        if (MoveGenerator::isSquareAttacked(board,board.getKingPosition(board.whiteToMove ? white : black), board.whiteToMove ? black : white) ){
             return maximizingPlayer ? -100000 : 100000; 
         }
         return 0; 

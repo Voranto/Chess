@@ -2,10 +2,11 @@
 #include <cstdint>
 #include <random>
 #include <iostream>
-#include "MoveGenerator.h"
 #include <stdexcept>
 #include <immintrin.h>
 #include "Util.h"
+#include "MoveGenerator.h"
+
 Move moves[MAX_DEPTH][MAX_MOVES];
 
 uint64_t ZobristTable[12][64]; // 12 piece types 64 squares
@@ -537,11 +538,9 @@ int Board::getKingPosition(PieceColor color) const{
 uint64_t Board::countMoves(int depth){
 	if (depth == 0){return 1;}
 	
-	MoveGenerator gen(*this);
 	int moveCount = 0;
-	gen.generateLegalMoves(moves,moveCount,depth);
-	if (moveCount == 0){return 0;}
-	
+	MoveGenerator::generateLegalMoves(*this, moves[depth],moveCount);
+
 	if (depth == 1) {
         return static_cast<uint64_t>(moveCount);
     }

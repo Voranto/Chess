@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <bitset>
 #include <iomanip>
+
 #pragma once
 
 #ifndef BOARD_H
