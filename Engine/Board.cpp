@@ -5,7 +5,7 @@
 #include "MoveGenerator.h"
 #include <stdexcept>
 #include <immintrin.h>
-
+#include "Util.h"
 Move moves[MAX_DEPTH][MAX_MOVES];
 
 uint64_t ZobristTable[12][64]; // 12 piece types 64 squares
@@ -50,10 +50,15 @@ int castlingRightsAfterMove(const Move& move, int oldCastling){
 }
 
 void Board::parseFEN(std::string FEN){
-	int n = FEN.size();
+	// Split into its components
+	std::vector<std::string> components = split(FEN, " ");
+
+	std::string board_state = components[0];
+
+	int n = board_state.size();
 	int currentX = 0, currentY = 0;
 	for (int i = 0; i < n; i++) {
-		char currentChar = FEN[i];
+		char currentChar = board_state[i];
 		if (currentChar == ' ') {
 			i++;
 			break;
@@ -85,8 +90,38 @@ void Board::parseFEN(std::string FEN){
 			}
 			currentX++;
 		
+		}
 	}
+
+	// Parse who is to move
+	this->whiteToMove = (components[1] == "w");
+
+	// Parse castling
+	this->castlingRights = 0;
+	std::string castling = components[2];
+	if (castling == "-") {
+		this->castlingRights = 0;
 	}
+	else {
+		for (int i = 0; i < castling.size(); i++) {
+			if (castling[i] == '-') { continue; }
+			else {
+				this->castlingRights |= (1 << (3 - i));
+			}
+		}
+	}
+	// Parse en passant
+	if (components[3] == "-") {
+		this->enPassantSquare = -1;
+	}
+	else {
+	this->enPassantSquare = Move::stringToSquare(components[3]);
+	}
+
+
+	// Parse half moves and full moves
+	this->halfMoveClock = std::stoi(components[4]);
+	this->fullMoveNumber = std::stoi(components[5]);
 }
 
 Board::Board() {
