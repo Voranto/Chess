@@ -104,13 +104,15 @@ void MoveGenerator::generateKingMoves(Move (*moves)[MAX_MOVES], int& moveCount, 
                 board.getPieceTypeAtBit(1) == std::make_pair(None,white) &&
                 board.getPieceTypeAtBit(2) == std::make_pair(None,white) &&
                 board.getPieceTypeAtBit(3) == std::make_pair(None,white) && 
-                !this->isSquareAttacked(board.getKingPosition(white),black)){
+                !isSquareAttacked(4, black) &&
+                !isSquareAttacked(3, black)){
                 moves[currentDepth][moveCount++] = Move(King,white,4,2);
             }
             if((board.castlingRights & (1ULL << 0)) != 0 &&
                 board.getPieceTypeAtBit(5) == std::make_pair(None,white) &&
                 board.getPieceTypeAtBit(6) == std::make_pair(None,white) &&
-                !this->isSquareAttacked(board.getKingPosition(white),black) ){
+                !isSquareAttacked(4, black) &&
+                !isSquareAttacked(5, black)){
                 moves[currentDepth][moveCount++] = Move(King,white,4,6);
             }
         }else{
@@ -118,13 +120,15 @@ void MoveGenerator::generateKingMoves(Move (*moves)[MAX_MOVES], int& moveCount, 
                 board.getPieceTypeAtBit(57) == std::make_pair(None,white) &&
                 board.getPieceTypeAtBit(58) == std::make_pair(None,white) &&
                 board.getPieceTypeAtBit(59) == std::make_pair(None,white) &&
-                !this->isSquareAttacked(board.getKingPosition(black),white)){
+                !isSquareAttacked(60, white) &&
+                !isSquareAttacked(59, white)){
                 moves[currentDepth][moveCount++] = Move(King,black,60,58);
             }
             if((board.castlingRights & (1ULL << 2)) != 0 &&
                 board.getPieceTypeAtBit(61) == std::make_pair(None,white) &&
                 board.getPieceTypeAtBit(62) == std::make_pair(None,white) &&
-                !this->isSquareAttacked(board.getKingPosition(black),white)){
+                !isSquareAttacked(60, white) &&
+                !isSquareAttacked(61, white)){
                 moves[currentDepth][moveCount++] = Move(King,black,60,62);
             }
         }

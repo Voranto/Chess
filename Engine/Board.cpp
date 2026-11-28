@@ -497,8 +497,8 @@ int Board::getKingPosition(PieceColor color) const{
 
 int Board::countMoves(int depth){
 	if (depth == 0){return 1;}
-
-	MoveGenerator gen(*this,true);
+	
+	MoveGenerator gen(*this);
 	int moveCount = 0;
 	gen.generateLegalMoves(moves,moveCount,depth);
 	if (moveCount == 0){return 0;}

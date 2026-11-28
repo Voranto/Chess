@@ -15,6 +15,7 @@ class Search{
 		static MoveTree openingTree;
 		static void initOpeningTreeCSV();
 		static void initOpeningTreeTXT();
+		int nodesSearched;
 		Search();
 
 		Move findBestMove(Board& board, int depth);

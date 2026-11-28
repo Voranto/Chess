@@ -417,6 +417,8 @@ Move Search::findBestMoveIterative(Board& board){
 
 Move Search::findBestMove(Board& board, int depth) {
     MoveNode* currNode = &openingTree.root;
+
+    // Try to find opening move, and return one randomly from the opening possibilities
     bool flag = true;
     for (Move& mv : board.moveHistory){
         std::vector<MoveNode>& children = currNode->children;
@@ -424,8 +426,6 @@ Move Search::findBestMove(Board& board, int depth) {
         for (MoveNode& mv : children){
             moveChildren.emplace_back(mv.value);
         }
-
-
         if (std::find(moveChildren.begin(), moveChildren.end(),parseAlgebraic(mv,board)) != moveChildren.end()){
             for (MoveNode& child : currNode->children) {
                 if (child.value == parseAlgebraic(mv, board)) {
@@ -433,21 +433,18 @@ Move Search::findBestMove(Board& board, int depth) {
                     break;
                 }
             }
-
         }
         else{
             flag = false;
             break;
         }
     }
-    if (flag){
-        
-
+    if (flag && currNode->children.size() > 0){
         int randomMove = std::rand() % currNode->children.size();
         return parseAlgebraic(currNode->children[randomMove].value,board);
-
-        
     }
+
+    // Otherwise, normal move gen logic
     MoveGenerator gen(board);
     int moveCount = 0;
     gen.generateLegalMoves(moves, moveCount, depth);

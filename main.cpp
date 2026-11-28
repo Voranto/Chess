@@ -78,6 +78,7 @@ int main()
         board.setStartingPosition();
         board.enPassantSquare = -1;
         MoveGenerator gen(board);
+        std::cout << "MOVES: " << board.countMoves(5) <<std::endl;
 
         window.create(sf::VideoMode::getDesktopMode(),"CHESS GAME",sf::Style::Default);
         windowSize = sf::Vector2f(window.getSize().x, window.getSize().y);
@@ -275,10 +276,7 @@ void renderLocalGUI(){
     int clickEvent = -1;
     int newEvent;
     Board board = Board();
-    board.parseFEN("2r1kb1r/1Q2p1pp/2pBq3/1p3pR1/5P2/8/P4P1P/3R1K2 w k - 0 1");
-    board.whiteToMove = false;
-    board.castlingRights = 0;
-
+    board.setStartingPosition();
     ChessGUI localGUI = ChessGUI(SINGLEPLAYER_LOCAL, board);
     localGUI.font = font;
     //FEATURES BUTTONS
