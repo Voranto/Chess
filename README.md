@@ -61,9 +61,11 @@ Found out that isSquareAttacked consumed 35% of my CPU time, so it was optimized
 4: [perft | randomPosition2 | depth 5] 88925224 nodes in 3.69598s (24.06 MNPS)
 5: [perft | randomPosition3 | depth 5] 142260067 nodes in 5.82204s (24.4348 MNPS)
 
-Older versions
 
-# Chess Engine (Python Prototype)
+
+# Older versions
+
+## Chess Engine (Python Prototype)
 
 ![status: archived](https://img.shields.io/badge/status-archived-lightgrey.svg)
 ![language: Python](https://img.shields.io/badge/language-Python-blue.svg)
@@ -71,7 +73,7 @@ Older versions
 > ⚠️ **Note:** This repository is an old prototype of my chess engine.
 > The active C++ version can be found [here](https://github.com/Voranto/Chess-Part-1).
 
-# Chess Engine (C++ Prototype)
+## Chess Engine (C++ Prototype)
 
 ![status: archived](https://img.shields.io/badge/status-archived-lightgrey.svg)
 

@@ -51,6 +51,25 @@ int castlingRightsAfterMove(const Move& move, int oldCastling){
 }
 
 void Board::parseFEN(std::string FEN){
+	// Clear out existing board
+	blackPawns = 0;
+	blackRooks = 0;
+	blackBishops = 0;
+	blackKing = 0;
+	blackQueens = 0;
+	blackKnights = 0;
+	
+	whitePawns = 0;
+	whiteKing = 0;
+	whiteRooks = 0;
+	whiteBishops = 0;
+	whiteKnights = 0;
+	whiteQueens = 0;
+
+	whitePieces = 0;
+	blackPieces = 0;
+	allPieces = 0;
+
 	// Split into its components
 	std::vector<std::string> components = split(FEN, " ");
 
@@ -100,16 +119,11 @@ void Board::parseFEN(std::string FEN){
 	// Parse castling
 	this->castlingRights = 0;
 	std::string castling = components[2];
-	if (castling == "-") {
-		this->castlingRights = 0;
-	}
-	else {
-		for (int i = 0; i < castling.size(); i++) {
-			if (castling[i] == '-') { continue; }
-			else {
-				this->castlingRights |= (1 << (3 - i));
-			}
-		}
+	for (char c : castling) {
+		if (c == 'K') castlingRights |= 1;
+		else if (c == 'Q') castlingRights |= 2;
+		else if (c == 'k') castlingRights |= 4;
+		else if (c == 'q') castlingRights |= 8;
 	}
 	// Parse en passant
 	if (components[3] == "-") {
@@ -123,6 +137,10 @@ void Board::parseFEN(std::string FEN){
 	// Parse half moves and full moves
 	this->halfMoveClock = std::stoi(components[4]);
 	this->fullMoveNumber = std::stoi(components[5]);
+
+	whitePieces = whitePawns | whiteKnights | whiteBishops | whiteRooks | whiteQueens | whiteKing;
+	blackPieces = blackPawns | blackKnights | blackBishops | blackRooks | blackQueens | blackKing;
+	allPieces   = whitePieces | blackPieces;
 }
 
 Board::Board() {
@@ -158,6 +176,9 @@ Board::Board() {
 	
 	history = {};
 	moveHistory = {};
+	whitePieces = whitePawns | whiteKnights | whiteBishops | whiteRooks | whiteQueens | whiteKing;
+	blackPieces = blackPawns | blackKnights | blackBishops | blackRooks | blackQueens | blackKing;
+	allPieces   = whitePieces | blackPieces;
 }
 
 void Board::initZobristKeys() {
@@ -199,15 +220,34 @@ void Board::makeMove(const Move& move){
 
 	//Delete old position
 	*currBoard &= ~(1ULL << (move.from));
+	allPieces &= ~(1ULL << (move.from));
+	if (move.pieceColor == white) {
+		whitePieces &= ~(1ULL << (move.from));
+	}
+	else {
+		blackPieces &= ~(1ULL << (move.from));
+	}
 
 	//add new Position 
 	*currBoard |= (1ULL << (move.to));
-
+	allPieces |= (1ULL << (move.to));	
+	if (move.pieceColor == white) {
+		whitePieces |= (1ULL << (move.to)); 
+	}
+	else {
+		blackPieces |= (1ULL << (move.to));
+	}
 
 	//Update pieceEaten
-	if (move.pieceEatenType != None){
+	if (move.pieceEatenType != None && !move.isEnPassant){
 		uint64_t* pieceEatenBoard = this->getBoardOfType(move.pieceEatenType, move.pieceColor == white ? black : white); 
 		*pieceEatenBoard &= ~(1ULL << (move.to));
+		if (move.pieceColor == white) {
+			blackPieces &= ~(1ULL << (move.to)); 
+		}
+		else {
+			whitePieces &= ~(1ULL << (move.to)); 
+		}
 	}	
 
 	//Update en passant capture
@@ -216,9 +256,13 @@ void Board::makeMove(const Move& move){
 		uint64_t* pieceEatenBoard = this->getBoardOfType(Pawn, move.pieceColor == white ? black : white); 
 		if (move.pieceColor == white){
 			*pieceEatenBoard &= ~(1ULL << (move.to - 8));
+			allPieces &= ~(1ULL << (move.to - 8));
+			blackPieces &= ~(1ULL << (move.to - 8));
 		}
 		else{
 			*pieceEatenBoard &= ~(1ULL << (move.to + 8));
+			allPieces &= ~(1ULL << (move.to + 8));
+			whitePieces &= ~(1ULL << (move.to + 8));
 		}
 	}
 
@@ -251,9 +295,9 @@ void Board::makeMove(const Move& move){
 		}
 	}
 	if(move.from == 0 || move.to == 0){this->castlingRights &= ~(1ULL << (1));}
-	else if(move.from == 7|| move.to == 7){this->castlingRights &= ~(1ULL << (0));}
-	else if(move.from == 56 || move.to == 56){this->castlingRights &= ~(1ULL << (3));}
-	else if(move.from == 63 || move.to == 63){this->castlingRights &= ~(1ULL << (2));}
+	if(move.from == 7|| move.to == 7){this->castlingRights &= ~(1ULL << (0));}
+	if(move.from == 56 || move.to == 56){this->castlingRights &= ~(1ULL << (3));}
+	if(move.from == 63 || move.to == 63){this->castlingRights &= ~(1ULL << (2));}
 
 	//Apply castling move
 	if(move.pieceType == King && std::abs(move.from-move.to) == 2){
@@ -263,18 +307,34 @@ void Board::makeMove(const Move& move){
 		if (move.to == 2){
 			*rookBoard &= ~(1ULL << (0));
 			*rookBoard |= (1ULL << (3));
+			allPieces &= ~(1ULL << (0));
+			allPieces |= (1ULL << (3));
+			whitePieces &= ~(1ULL << (0));
+			whitePieces |= (1ULL << (3));
 		}
 		else if(move.to == 6){
 			*rookBoard &= ~(1ULL << (7));
 			*rookBoard |= (1ULL << (5));
+			allPieces &= ~(1ULL << (7));
+			allPieces |= (1ULL << (5));
+			whitePieces &= ~(1ULL << (7));
+			whitePieces |= (1ULL << (5));
 		}
 		else if(move.to == 58){
 			*rookBoard &= ~(1ULL << (56));
 			*rookBoard |= (1ULL << (59));
+			allPieces &= ~(1ULL << (56));
+			allPieces |= (1ULL << (59));
+			blackPieces &= ~(1ULL << (56));
+			blackPieces |= (1ULL << (59));
 		}
 		else if(move.to == 62){
 			*rookBoard &= ~(1ULL << (63));
 			*rookBoard |= (1ULL << (61));
+			allPieces &= ~(1ULL << (63));
+			allPieces |= (1ULL << (61));
+			blackPieces &= ~(1ULL << (63));
+			blackPieces |= (1ULL << (61));
 		}
 	}
 	if(move.pieceColor == black){
@@ -310,15 +370,35 @@ void Board::unmakeMove(const Move& move){
 
 	//Delete old position
 	*currBoard |= (1ULL << (move.from));
+	allPieces |= (1ULL << (move.from));	
+	if (move.pieceColor == white) {
+		whitePieces |= (1ULL << (move.from)); 
+	}
+	else {
+		blackPieces |= (1ULL << (move.from));
+	}
 
 	//add new Position 
 	*currBoard &= ~(1ULL << (move.to));
-
+	allPieces &= ~(1ULL << (move.to));	
+	if (move.pieceColor == white) {
+		whitePieces &= ~(1ULL << (move.to)); 
+	}
+	else {
+		blackPieces &= ~(1ULL << (move.to));
+	}
 
 	//Update pieceEaten
-	if (move.pieceEatenType != None){
+	if (move.pieceEatenType != None  && !move.isEnPassant){
 		uint64_t* pieceEatenBoard = this->getBoardOfType(move.pieceEatenType, move.pieceColor == white ? black : white); 
 		*pieceEatenBoard |= (1ULL << (move.to));
+		allPieces |= (1ULL << (move.to));	
+		if (move.pieceColor == white) {
+			blackPieces |= (1ULL << (move.to)); 
+		}
+		else {
+			whitePieces |= (1ULL << (move.to)); 
+		}
 	}	
 
 	//Update en passant capture
@@ -327,9 +407,13 @@ void Board::unmakeMove(const Move& move){
 		uint64_t* pieceEatenBoard = this->getBoardOfType(Pawn, move.pieceColor == white ? black : white); 
 		if (move.pieceColor == white){
 			*pieceEatenBoard |= (1ULL << (move.to - 8));
+			allPieces |= (1ULL << (move.to - 8));
+			blackPieces |= (1ULL << (move.to - 8));
 		}
 		else{
 			*pieceEatenBoard |= (1ULL << (move.to + 8));
+			allPieces |= (1ULL << (move.to + 8));
+			whitePieces |= (1ULL << (move.to + 8));
 		}
 	}
 
@@ -351,18 +435,34 @@ void Board::unmakeMove(const Move& move){
 		if (move.to == 2){
 			*rookBoard |=(1ULL << (0));
 			*rookBoard &= ~ (1ULL << (3));
+			allPieces |=(1ULL << (0));
+			allPieces &= ~(1ULL << (3));
+			whitePieces |=(1ULL << (0));
+			whitePieces &= ~(1ULL << (3));
 		}
 		else if(move.to == 6){
 			*rookBoard |=(1ULL << (7));
 			*rookBoard &= ~(1ULL << (5));
+			allPieces |=(1ULL << (7));
+			allPieces &= ~(1ULL << (5));
+			whitePieces |=(1ULL << (7));
+			whitePieces &= ~(1ULL << (5));
 		}
 		else if(move.to == 58){
 			*rookBoard |=(1ULL << (56));
 			*rookBoard &= ~(1ULL << (59));
+			allPieces |=(1ULL << (56));
+			allPieces &= ~(1ULL << (59));
+			blackPieces |=(1ULL << (56));
+			blackPieces &= ~(1ULL << (59));
 		}
 		else if(move.to == 62){
 			*rookBoard |= (1ULL << (63));
 			*rookBoard &= ~(1ULL << (61));
+			allPieces |=(1ULL << (63));
+			allPieces &= ~(1ULL << (61));
+			blackPieces |=(1ULL << (63));
+			blackPieces &= ~(1ULL << (61));
 		}
 	}
 	this->castlingRights = state.castlingRights;

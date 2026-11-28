@@ -76,9 +76,6 @@ class MoveGenerator{
     		template <bool CheckLegal>
 			static void generateKingMoves(Board& board, Move* moves, int& moveCount);
 
-			static void updateCombinedMasks(Board& board);
-
-
 			static uint64_t generateRookMask(int sq);
 			static uint64_t generateBishopMask(int sq);
 			static  std::vector<uint64_t> generateOccupancies(uint64_t mask);
