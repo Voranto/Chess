@@ -639,7 +639,7 @@ uint64_t Board::countMoves(int depth){
 	if (depth == 0){return 1;}
 	
 	int moveCount = 0;
-	MoveGenerator::generateLegalMoves(*this, moves[depth],moveCount);
+	MoveGenerator::generateLegalMovesFast(*this, moves[depth],moveCount);
 
 	if (depth == 1) {
         return static_cast<uint64_t>(moveCount);

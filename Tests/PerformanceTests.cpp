@@ -50,6 +50,7 @@ int main (int argc, char *argv[]) {
   MoveGenerator::initKnightAttacks();
   MoveGenerator::initKingAttacks();
   MoveGenerator::initSlidingAttacks();
+  MoveGenerator::initBetweenAndLine();
   MoveGenerator::initPawnAttacks();
   Search::initOpeningTreeTXT();
   if (!tb_init("../tablebases") ||TB_LARGEST == 0){

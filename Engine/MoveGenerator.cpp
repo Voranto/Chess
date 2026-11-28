@@ -762,3 +762,252 @@ void MoveGenerator::tryToAddMove(Board& board, Move* moves, Move mv, int& moveCo
     }
     moves[moveCount++] = mv;
 }
+
+uint64_t MoveGenerator::BetweenBB[64][64] = {};
+uint64_t MoveGenerator::LineBB[64][64] = {};
+void MoveGenerator::initBetweenAndLine() {
+    for (int a = 0; a < 64; a++) {
+        for (int b = 0; b < 64; b++) {
+            if (a == b) continue;
+            uint64_t bitA = 1ULL << a, bitB = 1ULL << b;
+
+            if (bishopAttacksOnTheFly(a, 0) & bitB) {
+                MoveGenerator::BetweenBB[a][b] = bishopAttacksOnTheFly(a, bitB) & bishopAttacksOnTheFly(b, bitA);
+                MoveGenerator::LineBB[a][b]    = (bishopAttacksOnTheFly(a, 0) & bishopAttacksOnTheFly(b, 0)) | bitA | bitB;
+            }
+            else if (rookAttacksOnTheFly(a, 0) & bitB) {
+                MoveGenerator::BetweenBB[a][b] = rookAttacksOnTheFly(a, bitB) & rookAttacksOnTheFly(b, bitA);
+                MoveGenerator::LineBB[a][b]    = (rookAttacksOnTheFly(a, 0) & rookAttacksOnTheFly(b, 0)) | bitA | bitB;
+            }
+        }
+    }
+}
+namespace {
+    constexpr uint64_t NOT_FILE_A = 0xfefefefefefefefeULL;
+    constexpr uint64_t NOT_FILE_H = 0x7f7f7f7f7f7f7f7fULL;
+}
+
+void MoveGenerator::computePinInfo(const Board& board, PinInfo& info) {
+    const bool w = board.whiteToMove;
+
+    const uint64_t ours = w ? board.whitePieces : board.blackPieces;
+    const uint64_t occ  = board.allPieces;
+
+    const uint64_t ePawns   = w ? board.blackPawns   : board.whitePawns;
+    const uint64_t eKnights = w ? board.blackKnights : board.whiteKnights;
+    const uint64_t eBQ = w ? (board.blackBishops | board.blackQueens) : (board.whiteBishops | board.whiteQueens);
+    const uint64_t eRQ = w ? (board.blackRooks   | board.blackQueens) : (board.whiteRooks   | board.whiteQueens);
+    const uint64_t eKing = w ? board.blackKing : board.whiteKing;
+
+    const int kingSquare = __builtin_ctzll(w ? board.whiteKing : board.blackKing);
+    info.kingSquare = kingSquare;
+
+    const uint64_t pawnLook = w ? WhitePawnAttacks[kingSquare] : BlackPawnAttacks[kingSquare];
+    info.checkers = (pawnLook & ePawns)
+                  | (knightAttacks[kingSquare] & eKnights)
+                  | (getBishopAttacks(kingSquare, occ) & eBQ)
+                  | (getRookAttacks(kingSquare, occ)   & eRQ);
+
+    info.pinned = 0;
+
+    // This implicitly includes queens
+    uint64_t snipers = (getRookAttacks(kingSquare, 0) & eRQ) | (getBishopAttacks(kingSquare, 0) & eBQ);
+    while (snipers) {
+        int s = __builtin_ctzll(snipers);
+        snipers &= snipers - 1;
+
+        uint64_t between = BetweenBB[kingSquare][s] & occ;
+        // exactly one blocker, and it is ours -> pinned
+        if (between && !(between & (between - 1)) && (between & ours)) {
+            info.pinned |= between;
+            info.pinRay[__builtin_ctzll(between)] = LineBB[kingSquare][s];
+        }
+    }
+
+    // 3. Check mask
+    int numCheckers = __builtin_popcountll(info.checkers);
+    if (numCheckers == 0) {
+        info.checkMask = ~0ULL;
+    } else if (numCheckers == 1) {
+        int c = __builtin_ctzll(info.checkers);
+        info.checkMask = BetweenBB[kingSquare][c] | (1ULL << c);
+    } else {
+        info.checkMask = 0;                 // double check: king moves only
+    }
+
+    // 4. Danger map, with our king removed so it cannot hide behind itself
+    const uint64_t occNoKing = occ ^ (1ULL << kingSquare);
+    uint64_t danger = 0;
+
+    if (w) {   // enemy = black, pawns attack downward
+        danger |= ((ePawns & NOT_FILE_H) >> 7) | ((ePawns & NOT_FILE_A) >> 9);
+    } else {   // enemy = white
+        danger |= ((ePawns & NOT_FILE_A) << 7) | ((ePawns & NOT_FILE_H) << 9);
+    }
+
+    uint64_t t = eKnights;
+    while (t) { danger |= knightAttacks[__builtin_ctzll(t)]; t &= t - 1; }
+
+    danger |= kingAttacks[__builtin_ctzll(eKing)];
+
+    t = eBQ;
+    while (t) { danger |= getBishopAttacks(__builtin_ctzll(t), occNoKing); t &= t - 1; }
+    t = eRQ;
+    while (t) { danger |= getRookAttacks(__builtin_ctzll(t), occNoKing); t &= t - 1; }
+
+    info.danger = danger;
+}
+
+void MoveGenerator::generateLegalMovesFast(Board& board, Move* moves, int& moveCount) {
+    if (board.whiteToMove) generateLegalFastImpl<true>(board, moves, moveCount);
+    else                   generateLegalFastImpl<false>(board, moves, moveCount);
+}
+
+template<bool WhiteToMove>
+void MoveGenerator::generateLegalFastImpl(Board& board, Move* moves, int& moveCount) {
+    PinInfo info;
+    computePinInfo(board, info);
+
+    genKingFast<WhiteToMove>(board, info, moves, moveCount);
+    if (__builtin_popcountll(info.checkers) >= 2) return;
+
+    genPieceFast<Knight, WhiteToMove>(board, info, moves, moveCount);
+    genPieceFast<Bishop, WhiteToMove>(board, info, moves, moveCount);
+    genPieceFast<Rook,   WhiteToMove>(board, info, moves, moveCount);
+    genPieceFast<Queen,  WhiteToMove>(board, info, moves, moveCount);
+    genPawnsFast<WhiteToMove>(board, info, moves, moveCount);
+}
+
+namespace {
+    constexpr uint64_t RANK_1 = 0x00000000000000FFULL, RANK_3 = 0x0000000000FF0000ULL;
+    constexpr uint64_t RANK_6 = 0x0000FF0000000000ULL, RANK_8 = 0xFF00000000000000ULL;
+    constexpr uint64_t WHITE_OO_MASK = (1ULL<<5)|(1ULL<<6), WHITE_OOO_MASK = (1ULL<<1)|(1ULL<<2)|(1ULL<<3);
+    constexpr uint64_t BLACK_OO_MASK = (1ULL<<61)|(1ULL<<62), BLACK_OOO_MASK = (1ULL<<57)|(1ULL<<58)|(1ULL<<59);
+    constexpr uint64_t shiftBy(uint64_t b, int d) { return d > 0 ? b << d : b >> -d; }
+}
+
+// ---- King ----
+template <bool White>
+void MoveGenerator::genKingFast(Board& board, const PinInfo& info, Move* moves, int& moveCount) {
+    constexpr PieceColor color = White ? white : black;
+    const uint64_t own   = White ? board.whitePieces : board.blackPieces;
+    const uint64_t enemy = White ? board.blackPieces : board.whitePieces;
+    const int kingSquare = info.kingSquare;
+
+    uint64_t targets = kingAttacks[kingSquare] & ~own & ~info.danger;
+    while (targets) {
+        int to = __builtin_ctzll(targets);
+        targets &= targets - 1;
+        PieceType cap = ((enemy >> to) & 1) ? board.getPieceTypeAtBit(to).first : None;
+        moves[moveCount++] = Move(King, color, kingSquare, to, None, cap, false);
+    }
+
+    if (info.checkers) return;                     // no castling out of check
+    const uint64_t occ = board.allPieces, danger = info.danger;
+    if (White) {
+        if ((board.castlingRights & 2) && !(occ & WHITE_OOO_MASK) && !(danger & ((1ULL<<3)|(1ULL<<2))))
+            moves[moveCount++] = Move(King, white, 4, 2);
+        if ((board.castlingRights & 1) && !(occ & WHITE_OO_MASK) && !(danger & ((1ULL<<5)|(1ULL<<6))))
+            moves[moveCount++] = Move(King, white, 4, 6);
+    } else {
+        if ((board.castlingRights & 8) && !(occ & BLACK_OOO_MASK) && !(danger & ((1ULL<<59)|(1ULL<<58))))
+            moves[moveCount++] = Move(King, black, 60, 58);
+        if ((board.castlingRights & 4) && !(occ & BLACK_OO_MASK) && !(danger & ((1ULL<<61)|(1ULL<<62))))
+            moves[moveCount++] = Move(King, black, 60, 62);
+    }
+}
+
+// ---- Knight / Bishop / Rook / Queen ----
+template <PieceType PT, bool White>
+void MoveGenerator::genPieceFast(Board& board, const PinInfo& info, Move* moves, int& moveCount) {
+    constexpr PieceColor color = White ? white : black;
+    const uint64_t own   = White ? board.whitePieces : board.blackPieces;
+    const uint64_t enemy = White ? board.blackPieces : board.whitePieces;
+
+    uint64_t pieces = *board.getBoardOfType(PT, color);
+    if (PT == Knight) pieces &= ~info.pinned;      // a pinned knight can never move
+
+    while (pieces) {
+        int from = __builtin_ctzll(pieces);
+        pieces &= pieces - 1;
+
+        uint64_t a;
+        if      (PT == Knight) a = knightAttacks[from];
+        else if (PT == Bishop) a = getBishopAttacks(from, board.allPieces);
+        else if (PT == Rook)   a = getRookAttacks(from, board.allPieces);
+        else                   a = getBishopAttacks(from, board.allPieces) | getRookAttacks(from, board.allPieces);
+
+        a &= ~own & info.checkMask;
+        if ((info.pinned >> from) & 1) a &= info.pinRay[from];
+
+        while (a) {
+            int to = __builtin_ctzll(a);
+            a &= a - 1;
+            PieceType cap = ((enemy >> to) & 1) ? board.getPieceTypeAtBit(to).first : None;
+            moves[moveCount++] = Move(PT, color, from, to, None, cap, false);
+        }
+    }
+}
+
+// ---- Pawns: bulk generator with a destination mask ----
+template <bool White>
+void MoveGenerator::genPawnsMasked(const Board& board, uint64_t pawns, uint64_t allowed, Move* moves, int& moveCount) {
+    constexpr PieceColor color = White ? white : black;
+    constexpr int up = White ? 8 : -8;
+    constexpr int toA = White ? 7 : -9;            // capture toward file A
+    constexpr int toH = White ? 9 : -7;            // capture toward file H
+    constexpr uint64_t DOUBLE_RANK = White ? RANK_3 : RANK_6;   // rank reached after one push
+    constexpr uint64_t PROMO_RANK  = White ? RANK_8 : RANK_1;
+    const uint64_t empty   = ~board.allPieces;
+    const uint64_t enemies = White ? board.blackPieces : board.whitePieces;
+    constexpr uint64_t NOT_A = 0xfefefefefefefefeULL, NOT_H = 0x7f7f7f7f7f7f7f7fULL;
+
+    auto add = [&](int from, int to, PieceType cap) {
+        if ((PROMO_RANK >> to) & 1) {
+            for (int p = 1; p < 5; p++)
+                moves[moveCount++] = Move(Pawn, color, from, to, static_cast<PieceType>(p), cap, false);
+        } else {
+            moves[moveCount++] = Move(Pawn, color, from, to, None, cap, false);
+        }
+    };
+
+    uint64_t single = shiftBy(pawns, up) & empty;
+    uint64_t dbl    = shiftBy(single & DOUBLE_RANK, up) & empty & allowed;  // built from the UNMASKED single push
+    single &= allowed;
+    uint64_t capA = shiftBy(pawns & NOT_A, toA) & enemies & allowed;
+    uint64_t capH = shiftBy(pawns & NOT_H, toH) & enemies & allowed;
+
+    while (single) { int to = __builtin_ctzll(single); single &= single - 1; add(to - up, to, None); }
+    while (dbl)    { int to = __builtin_ctzll(dbl);    dbl    &= dbl - 1;    add(to - 2*up, to, None); }
+    while (capA)   { int to = __builtin_ctzll(capA);   capA   &= capA - 1;   add(to - toA, to, board.getPieceTypeAtBit(to).first); }
+    while (capH)   { int to = __builtin_ctzll(capH);   capH   &= capH - 1;   add(to - toH, to, board.getPieceTypeAtBit(to).first); }
+}
+
+template <bool White>
+void MoveGenerator::genPawnsFast(Board& board, const PinInfo& info, Move* moves, int& moveCount) {
+    constexpr PieceColor color = White ? white : black;
+    const uint64_t pawns = White ? board.whitePawns : board.blackPawns;
+
+    // Unpinned pawns: one bulk pass
+    genPawnsMasked<White>(board, pawns & ~info.pinned, info.checkMask, moves, moveCount);
+
+    // Pinned pawns (rare): same generator, one pawn at a time, destinations also limited to the pin ray
+    uint64_t pp = pawns & info.pinned;
+    while (pp) {
+        int sq = __builtin_ctzll(pp);
+        pp &= pp - 1;
+        genPawnsMasked<White>(board, 1ULL << sq, info.checkMask & info.pinRay[sq], moves, moveCount);
+    }
+
+    // En passant: still verified by make/unmake until Stage 6
+    if (board.enPassantSquare != -1) {
+        const int ep = board.enPassantSquare;
+        uint64_t att = pawns & (White ? BlackPawnAttacks[ep] : WhitePawnAttacks[ep]);
+        while (att) {
+            int from = __builtin_ctzll(att);
+            att &= att - 1;
+            Move m(Pawn, color, from, ep, None, Pawn, true);
+            if (isLegal(board, m)) moves[moveCount++] = m;
+        }
+    }
+}
