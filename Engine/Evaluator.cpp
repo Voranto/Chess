@@ -79,6 +79,12 @@ inline int mirrorSquare(int sq) {
 }
 
 int Evaluator::evaluate(const Board& board){
+    auto pst = [](const int* t, uint64_t bb, bool isWhite) {
+    int s = 0;
+    while (bb) { int sq = __builtin_ctzll(bb); bb &= bb - 1; s += t[isWhite ? (sq ^ 56) : sq]; }
+    return s;
+};
+    
 
     int score = 0;
     int whiteBishops = _mm_popcnt_u64(board.whiteBishops);
@@ -91,9 +97,13 @@ int Evaluator::evaluate(const Board& board){
     score += (_mm_popcnt_u64(board.whiteRooks) - _mm_popcnt_u64(board.blackRooks)) * PIECE_VALUES[3];
     score += (_mm_popcnt_u64(board.whiteQueens) - _mm_popcnt_u64(board.blackQueens)) * PIECE_VALUES[4];
     score += (_mm_popcnt_u64(board.whiteKing) - _mm_popcnt_u64(board.blackKing)) * PIECE_VALUES[5];
-    score += KingTable[board.getKingPosition(white)];
-    score -= KingTable[mirrorSquare(board.getKingPosition(black))];
-
+    score += KingTable[mirrorSquare(board.getKingPosition(white))];
+    score -= KingTable[board.getKingPosition(black)];
+    score += pst(PawnTable, board.whitePawns, true) - pst(PawnTable, board.blackPawns, false);
+    score += pst(BishopTable, board.whiteBishops, true) - pst(BishopTable, board.blackBishops, false);
+    score += pst(KnightTable, board.whiteKnights, true) - pst(KnightTable, board.blackKnights, false);
+    score += pst(RookTable, board.whiteRooks, true) - pst(RookTable, board.blackRooks, false);
+    score += pst(QueenTable, board.whiteQueens, true) - pst(QueenTable, board.blackQueens, false);
     
     score += (board.whiteToMove ? 10 : -10);
     // Perspective: positive means white is better

@@ -329,7 +329,7 @@ void Search::initOpeningTreeCSV(){
 }
 
 
-std::chrono::milliseconds MAX_SEARCH_TIME = std::chrono::milliseconds(1000);
+std::chrono::milliseconds MAX_SEARCH_TIME = std::chrono::milliseconds(2000);
 
 int probeResult(const Board& b) {
     // convert your board to bitboards as Fathom expects
@@ -464,10 +464,10 @@ Move Search::findBestMove(Board& board, int depth) {
 
 
 int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximizingPlayer) {
-    int alphaOrig = alpha;
+    const int alphaOrig = alpha;
+    const int betaOrig  = beta;
     uint64_t key = board.zobristHash;
 
-    // 1️⃣ TT probe
     if (auto* entry = probeTT(key)) {
         if (entry->depth >= depth) {
             if (entry->flag == EXACT) return entry->score;
@@ -524,7 +524,7 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
         }
         TTFlag flag;
         if (value <= alphaOrig) flag = UPPERBOUND;
-        else if (value >= beta) flag = LOWERBOUND;
+        else if (value >= betaOrig) flag = LOWERBOUND;
         else flag = EXACT;
 
         storeTT(key, depth, value, flag, bestMove);
@@ -547,7 +547,7 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
 
         TTFlag flag;
         if (value <= alphaOrig) flag = UPPERBOUND;
-        else if (value >= beta) flag = LOWERBOUND;
+        else if (value >= betaOrig) flag = LOWERBOUND;
         else flag = EXACT;
 
         storeTT(key, depth, value, flag, bestMove);
