@@ -14,6 +14,7 @@
 #include "TTEntry.h"
 
 constexpr int MAX_DEPTH = 14;
+constexpr int MAX_QPLY = 32;
 constexpr int MAX_MOVES = 218;
 
 extern Move moves[MAX_DEPTH][MAX_MOVES];  // just a declaration
@@ -135,8 +136,9 @@ public:
 			whiteToMove == other.whiteToMove;
 	}
 	bool operator!=(const Board& other) const {
-    return !(*this == other);
-}
+		return !(*this == other);
+	}
+	uint64_t computeZobrist() const; 
 };
 
 

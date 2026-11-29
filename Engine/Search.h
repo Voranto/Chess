@@ -6,6 +6,7 @@
 
 #pragma once
 
+
 Move parseAlgebraic(std::string notation, Board board);
 
 std::string parseAlgebraic(Move mv, Board board);
@@ -25,5 +26,7 @@ class Search{
 
 	private:
 		int alphaBeta(Board& board, int depth, int alpha, int beta, bool maximizingPlayer);
+		static int quiesce(Board& board, int alpha, int beta, int qply);
+		static int scoreMove(Board& board, Move move);
 
 };

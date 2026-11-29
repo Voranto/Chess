@@ -14,6 +14,15 @@ uint64_t ZobristSide;          // Side to move
 uint64_t ZobristCastling[16];  // Castling  rights states
 uint64_t ZobristEnPassant[8];  // En passant file
 
+int castlingRightsAfterMove(const Move& m, int rights) {
+    if (m.pieceType == King) rights &= (m.pieceColor == white) ? ~3 : ~12;  // WK|WQ, BK|BQ
+    if (m.from == 0  || m.to == 0 )  rights &= ~2;   // a1 -> WQ
+    if (m.from == 7  || m.to == 7 )  rights &= ~1;   // h1 -> WK
+    if (m.from == 56 || m.to == 56)  rights &= ~8;   // a8 -> BQ
+    if (m.from == 63 || m.to == 63)  rights &= ~4;   // h8 -> BK
+    return rights;
+}
+
 int pieceIndex(PieceType type, PieceColor color) {
     int base = (color == white) ? 0 : 6;
     return base + static_cast<int>(type); // assuming Pawn=0..King=5
@@ -21,33 +30,6 @@ int pieceIndex(PieceType type, PieceColor color) {
 
 int Board::countPieces() const {
 	return _mm_popcnt_u64(this->getCombinedBoard(white) | this->getCombinedBoard(black));
-}
-
-int castlingRightsAfterMove(const Move& move, int oldCastling){
-	int newCastling = oldCastling;
-// Moving king removes both rights for that color
-    if (move.pieceType == King) {
-        if (move.pieceColor == white)
-            newCastling &= 0b1100; // remove white K+Q
-        else
-            newCastling &= 0b0011; // remove black K+Q
-    }
-
-    // Moving rooks removes relevant side
-    if (move.pieceType == Rook) {
-        if (move.pieceColor == white) {
-            if (move.from == 0) newCastling &= 0b1110; // a1 rook, remove Q
-            if (move.from == 7) newCastling &= 0b1101; // h1 rook, remove K
-        } else {
-            if (move.from == 56) newCastling &= 0b0111; // a8 rook, remove q
-            if (move.from == 63) newCastling &= 0b1011; // h8 rook, remove k
-        }
-    }
-	if (move.to == 0) newCastling &= 0b1110; // a1 rook, remove Q
-	if (move.to == 7) newCastling &= 0b1101; // h1 rook, remove K
-	if (move.to == 56) newCastling &= 0b0111; // a8 rook, remove q
-	if (move.to == 63) newCastling &= 0b1011; // h8 rook, remove k
-	return newCastling;
 }
 
 void Board::parseFEN(std::string FEN){
@@ -141,6 +123,7 @@ void Board::parseFEN(std::string FEN){
 	whitePieces = whitePawns | whiteKnights | whiteBishops | whiteRooks | whiteQueens | whiteKing;
 	blackPieces = blackPawns | blackKnights | blackBishops | blackRooks | blackQueens | blackKing;
 	allPieces   = whitePieces | blackPieces;
+	zobristHash = computeZobrist();
 }
 
 Board::Board() {
@@ -182,28 +165,31 @@ Board::Board() {
 }
 
 void Board::initZobristKeys() {
-	std::mt19937_64 rng(0xDEADBEEF); // fixed seed for reproducibility
-	std::uniform_int_distribution<uint64_t> dist;
+    static std::once_flag once;
+    std::call_once(once, [] { 
+		std::mt19937_64 rng(0xDEADBEEF); // fixed seed for reproducibility
+		std::uniform_int_distribution<uint64_t> dist;
 
-	// Fill piece-square table
-	for (int piece = 0; piece < 12; ++piece) {
-		for (int square = 0; square < 64; ++square) {
-			ZobristTable[piece][square] = dist(rng);
+		// Fill piece-square table
+		for (int piece = 0; piece < 12; ++piece) {
+			for (int square = 0; square < 64; ++square) {
+				ZobristTable[piece][square] = dist(rng);
+			}
 		}
-	}
 
-	// Side to move
-	ZobristSide = dist(rng);
+		// Side to move
+		ZobristSide = dist(rng);
 
-	// Castling rights (16 possibilities)
-	for (int i = 0; i < 16; ++i) {
-		ZobristCastling[i] = dist(rng);
-	}
+		// Castling rights (16 possibilities)
+		for (int i = 0; i < 16; ++i) {
+			ZobristCastling[i] = dist(rng);
+		}
 
-	// En passant files
-	for (int file = 0; file < 8; ++file) {
-		ZobristEnPassant[file] = dist(rng);
-	}
+		// En passant files
+		for (int file = 0; file < 8; ++file) {
+			ZobristEnPassant[file] = dist(rng);
+		}
+	});
 }
 
 void Board::makeMove(const Move& move){
@@ -284,16 +270,8 @@ void Board::makeMove(const Move& move){
 
 
 	//Update castling rights
-	if (move.pieceType == King){
-		if (move.pieceColor == white){
-			this->castlingRights &= ~(1ULL << (0));
-			this->castlingRights &= ~(1ULL << (1));
-		}
-		else{
-			this->castlingRights &= ~(1ULL << (2));
-			this->castlingRights &= ~(1ULL << (3));
-		}
-	}
+	this->castlingRights = castlingRightsAfterMove(move, this->castlingRights);
+
 	if(move.from == 0 || move.to == 0){this->castlingRights &= ~(1ULL << (1));}
 	if(move.from == 7|| move.to == 7){this->castlingRights &= ~(1ULL << (0));}
 	if(move.from == 56 || move.to == 56){this->castlingRights &= ~(1ULL << (3));}
@@ -475,7 +453,7 @@ void Board::unmakeMove(const Move& move){
 
 	this->whiteToMove = !this->whiteToMove;
 
-	this->updateZobrist(move);
+	this->zobristHash = state.zobristHash;
 
 	if (this->zobristHash != state.zobristHash){
 		throw std::invalid_argument("error with zobrist hash");
@@ -509,48 +487,39 @@ uint64_t* Board::getBoardOfType(PieceType type, PieceColor color){
 }
 
 //NOTE: HAS TO BE CALLED BEFORE EXECUTING MOVE
-void Board::updateZobrist(const Move& move) {
+void Board::updateZobrist(const Move& m) {
+	const PieceColor us = m.pieceColor, them = (us == white) ? black : white;
+    uint64_t h = zobristHash;
 
-    int idx = pieceIndex(move.pieceType, move.pieceColor);
-	
-    zobristHash ^= ZobristTable[idx][move.from];
+    h ^= ZobristTable[pieceIndex(m.pieceType, us)][m.from];
+    const PieceType placed = (m.promotionPiece != None) ? m.promotionPiece : m.pieceType;
+    h ^= ZobristTable[pieceIndex(placed, us)][m.to];
 
-    zobristHash ^= ZobristTable[idx][move.to];
-
-    if (move.pieceEatenType != None) {
-        PieceColor enemyColor = (move.pieceColor == white) ? black : white;
-        int capIdx = pieceIndex(move.pieceEatenType, enemyColor);
-        zobristHash ^= ZobristTable[capIdx][move.to];
+    if (m.isEnPassant) {
+        int capSq = (us == white) ? m.to - 8 : m.to + 8;
+        h ^= ZobristTable[pieceIndex(Pawn, them)][capSq];
+    } else if (m.pieceEatenType != None) {
+        h ^= ZobristTable[pieceIndex(m.pieceEatenType, them)][m.to];
     }
 
-    if (move.promotionPiece != None) {
-        // Remove pawn from destination
-        int pawnIdx = pieceIndex(Pawn, move.pieceColor);
-        zobristHash ^= ZobristTable[pawnIdx][move.to];
-
-        // Add promoted piece
-        int promoIdx = pieceIndex(move.promotionPiece, move.pieceColor);
-        zobristHash ^= ZobristTable[promoIdx][move.to];
+    if (m.pieceType == King && std::abs(m.from - m.to) == 2) {          // castling rook
+        int rf, rt;
+        switch (m.to) { case 2: rf = 0;  rt = 3;  break;
+                        case 6: rf = 7;  rt = 5;  break;
+                        case 58: rf = 56; rt = 59; break;
+                        default: rf = 63; rt = 61; }
+        const int r = pieceIndex(Rook, us);
+        h ^= ZobristTable[r][rf] ^ ZobristTable[r][rt];
     }
 
-    // 5️⃣ En passant
-    if (move.isEnPassant) {
-        int epSquare = (move.pieceColor == white) ? move.to - 8 : move.to + 8;
-        int epPawnIdx = pieceIndex(Pawn, (move.pieceColor == white) ? black : white);
-        zobristHash ^= ZobristTable[epPawnIdx][epSquare];
-    }
+    h ^= ZobristCastling[castlingRights] ^ ZobristCastling[castlingRightsAfterMove(m, castlingRights)];
 
+    if (enPassantSquare != -1) h ^= ZobristEnPassant[enPassantSquare & 7];       // old ep out
+    if (m.pieceType == Pawn && std::abs(m.to - m.from) == 16)
+        h ^= ZobristEnPassant[((m.from + m.to) / 2) & 7];                        // new ep in
 
-	int newCastling = castlingRightsAfterMove(move,this->castlingRights);
-
-    
-
-	zobristHash ^= ZobristCastling[this->castlingRights];
-	zobristHash ^= ZobristCastling[newCastling];
-
-
-    // 6️⃣ Side to move
-    zobristHash ^= ZobristSide;
+    h ^= ZobristSide;
+    zobristHash = h;
 }
 
 void Board::setStartingPosition() {
@@ -578,6 +547,7 @@ void Board::setStartingPosition() {
 	whiteToMove = true;
 	enPassantSquare = -1;
 	castlingRights = 15;
+	zobristHash = computeZobrist();
 
 }
 
@@ -697,4 +667,18 @@ std::pair<PieceType, PieceColor> Board::getPieceTypeAtBit( int bit) const {
 	}
 
 	return { None,white };
+}
+uint64_t Board::computeZobrist() const{
+	uint64_t h = 0;
+	auto add = [&](uint64_t bb, PieceType t, PieceColor c) {
+		while (bb) { int sq = __builtin_ctzll(bb); bb &= bb - 1; h ^= ZobristTable[pieceIndex(t, c)][sq]; }
+	};
+	add(whitePawns, Pawn, white); add(whiteKnights, Knight, white); add(whiteBishops, Bishop, white);
+	add(whiteRooks, Rook, white); add(whiteQueens, Queen, white);   add(whiteKing, King, white);
+	add(blackPawns, Pawn, black); add(blackKnights, Knight, black); add(blackBishops, Bishop, black);
+	add(blackRooks, Rook, black); add(blackQueens, Queen, black);   add(blackKing, King, black);
+	if (!whiteToMove) h ^= ZobristSide;
+	h ^= ZobristCastling[castlingRights];
+	if (enPassantSquare != -1) h ^= ZobristEnPassant[enPassantSquare & 7];
+	return h;
 }

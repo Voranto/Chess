@@ -107,6 +107,31 @@ Avoid relying on isLegal() checks, and instead work backwards
 
 5: [perft | randomPosition3 | depth 5] 142260067 nodes in 1.02819s (138.36 MNPS)
 
+# Count has been optimized, now to optimize search
+
+### initial version (after all aforementioned changes)
+
+6: [search | startpos] 8.19071s DEPTH ACHIEVED: 8
+
+7: [search | kiwipete] 20.9845s DEPTH ACHIEVED: 6
+
+8: [search | randomPosition1] 9.41322s DEPTH ACHIEVED: 6
+
+9: [search | randomPosition2] 12.9571s DEPTH ACHIEVED: 6
+
+10: [search | randomPosition3] 11.2529s DEPTH ACHIEVED: 6
+
+### --- adding quiesce
+
+6: [search | startpos] 2.6686s DEPTH ACHIEVED: 6
+
+7: [search | kiwipete] 2.18656s DEPTH ACHIEVED: 3
+
+8: [search | randomPosition1] 19.6534s DEPTH ACHIEVED: 5
+
+9: [search | randomPosition2] 3.22065s DEPTH ACHIEVED: 4
+
+10: [search | randomPosition3] 30.6582s DEPTH ACHIEVED: 5
 # Older versions
 
 ## Chess Engine (Python Prototype)

@@ -11,6 +11,8 @@
 #include "MoveTree.h"
 #include <chrono>
 using namespace std::chrono_literals;
+Move qMoves[MAX_QPLY + 1][MAX_MOVES];
+int  qScores[MAX_QPLY + 1][MAX_MOVES];
 
 Move parseAlgebraic(std::string notation, Board board) {
     std::string originalNotation = notation;
@@ -362,7 +364,15 @@ Move Search::findBestMoveEndgame(Board& board, unsigned int score){
     move.pieceEatenType = board.getPieceTypeAtBit(move.to).first;
     move.promotionPiece = static_cast<PieceType>(TB_GET_PROMOTES(score));
     if(move.promotionPiece == Pawn){move.promotionPiece = None;}
+    switch (TB_GET_PROMOTES(score)) {
+        case TB_PROMOTES_QUEEN:  move.promotionPiece = Queen;  break;
+        case TB_PROMOTES_ROOK:   move.promotionPiece = Rook;   break;
+        case TB_PROMOTES_BISHOP: move.promotionPiece = Bishop; break;
+        case TB_PROMOTES_KNIGHT: move.promotionPiece = Knight; break;
+        default:                 move.promotionPiece = None;
+    }
     move.isEnPassant = TB_GET_EP(score) != 0;
+    if (move.isEnPassant) move.pieceEatenType = Pawn;
     return move;
 }
 
@@ -379,16 +389,12 @@ Move Search::findBestMoveIterative(Board& board){
         uint64_t pawns = board.whitePawns |board.blackPawns;
         bool whiteToMove = board.whiteToMove;
         unsigned int* results;
-        unsigned int wdl = tb_probe_root(
-            white, black, kings, queens, rooks, bishops, knights, pawns,
-            0, 0, 0, false,results
-        );
-        
-
-        if (wdl != TB_RESULT_FAILED){
-
-            return findBestMoveEndgame(board, wdl);
-        }
+        unsigned res = tb_probe_root(white, black, kings, queens, rooks, bishops, knights, pawns,
+                             board.halfMoveClock, board.castlingRights,
+                             board.enPassantSquare == -1 ? 0 : board.enPassantSquare,
+                             board.whiteToMove, nullptr);
+        if (res != TB_RESULT_FAILED && res != TB_RESULT_CHECKMATE && res != TB_RESULT_STALEMATE)
+            return findBestMoveEndgame(board, res);
     }
 
 
@@ -460,42 +466,43 @@ Move Search::findBestMove(Board& board, int depth) {
     return bestMove;
 }
 
+int scoreMove(Board& board, Move move) {
+    // TODO
+    return -1;
+}
 
 int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximizingPlayer) {
     const int alphaOrig = alpha;
     const int betaOrig  = beta;
     uint64_t key = board.zobristHash;
 
-    if (auto* entry = probeTT(key)) {
-        if (entry->depth >= depth) {
-            if (entry->flag == EXACT) return entry->score;
-            if (entry->flag == LOWERBOUND && entry->score >= beta) return entry->score;
-            if (entry->flag == UPPERBOUND && entry->score <= alpha) return entry->score;
-            
-        }
+    auto* tt = probeTT(key);
+    const uint16_t ttMove = tt ? tt->move : 0;
+    if (tt && tt->depth >= depth) {
+        if (tt->flag == EXACT) return tt->score;
+        if (tt->flag == LOWERBOUND && tt->score >= beta)  return tt->score;
+        if (tt->flag == UPPERBOUND && tt->score <= alpha) return tt->score;
     }
     
-    
     if (depth == 0) {
-        return Evaluator::evaluate(board);
+        return quiesce(board, alpha, beta, 0);
     }
 
     int moveCount = 0;
     MoveGenerator::generateLegalMovesFast(board,moves[depth], moveCount);
 
-
     // If no legal moves → checkmate or stalemate
     if (moveCount == 0) {
         // Convention: high negative if checkmated, 0 for stalemate
         if (MoveGenerator::isSquareAttacked(board,board.getKingPosition(board.whiteToMove ? white : black), board.whiteToMove ? black : white) ){
-            return maximizingPlayer ? -100000 : 100000; 
+            return maximizingPlayer ? -100000 - depth: 100000 + depth; 
         }
         return 0; 
     }
 
-    Move bestMove;
-    if (auto* entry = probeTT(key)) bestMove = entry->bestMove;
+    uint16_t bestMove = 0;
 
+    
     std::sort(moves[depth], moves[depth] + moveCount, [](const Move& a, const Move& b) {
         int scoreA = 0, scoreB = 0;
         if (a.pieceEatenType != None) scoreA = PIECE_VALUES[a.pieceEatenType]- PIECE_VALUES[a.pieceType];
@@ -504,6 +511,15 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
         if (b.promotionPiece != None) scoreB += 1000;
         return scoreA > scoreB; // higher-score first
     });
+
+    if (ttMove) {
+        for (int i = 0; i < moveCount; i++) {
+            if (packMove(moves[depth][i]) == ttMove) {
+                std::rotate(moves[depth], moves[depth] + i, moves[depth] + i + 1);
+                break;
+            }
+        }
+    }
 
     if (maximizingPlayer) {
         int value = INT_MIN;
@@ -514,7 +530,7 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
 
             board.unmakeMove(moves[depth][i]);
 
-            value = std::max(value, childValue);
+            if (childValue > value) { value = childValue; bestMove = packMove(moves[depth][i]); }
             alpha = std::max(alpha, value);
             if (alpha >= beta) {
                 break; // beta cutoff
@@ -524,8 +540,9 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
         if (value <= alphaOrig) flag = UPPERBOUND;
         else if (value >= betaOrig) flag = LOWERBOUND;
         else flag = EXACT;
-
-        storeTT(key, depth, value, flag, bestMove);
+        
+        const bool cut = alpha >= beta; 
+        storeTT(key, depth, value, flag, (cut || flag == EXACT) ? bestMove : ttMove);
         return value;
     } else {
         int value = INT_MAX;
@@ -536,7 +553,7 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
 
             board.unmakeMove(moves[depth][i]);
 
-            value = std::min(value, childValue);
+            if (childValue < value) { value = childValue; bestMove = packMove(moves[depth][i]); }
             beta = std::min(beta, value);
             if (beta <= alpha) {
                 break; // alpha cutoff
@@ -548,7 +565,79 @@ int Search::alphaBeta(Board& board, int depth, int alpha, int beta, bool maximiz
         else if (value >= betaOrig) flag = LOWERBOUND;
         else flag = EXACT;
 
-        storeTT(key, depth, value, flag, bestMove);
+        const bool cut = alpha >= beta; 
+        storeTT(key, depth, value, flag, (cut || flag == EXACT) ? bestMove : ttMove);
         return value;
     }
+}
+
+int Search::quiesce(Board& board, int alpha, int beta, int qply) {
+    const bool maximizing = board.whiteToMove;     
+    const int  INF = 1'000'000;
+
+    if (qply >= MAX_QPLY) return Evaluator::evaluate(board);
+
+    const bool inCheck = MoveGenerator::isSquareAttacked(
+        board, board.getKingPosition(maximizing ? white : black), maximizing ? black : white);
+
+    int value = maximizing ? -INF : INF;
+
+    if (!inCheck) {
+        int standPat = Evaluator::evaluate(board);
+        if (maximizing) {
+            if (standPat >= beta)  return standPat;
+            alpha = std::max(alpha, standPat);
+        } else {
+            if (standPat <= alpha) return standPat;
+            beta = std::min(beta, standPat);
+        }
+        value = standPat;
+    }   
+
+    Move* mv = qMoves[qply];  int* sc = qScores[qply];
+
+    int  total = 0;
+    MoveGenerator::generateLegalMovesFast(board, mv, total);
+
+    if (inCheck && total == 0)   
+        return maximizing ? -(100000 - qply) : (100000 - qply);
+
+    int  n = 0;
+    for (int i = 0; i < total; i++) {
+        const Move& m = mv[i];
+        const bool capture = m.pieceEatenType != None;
+        const bool queenPromo = m.promotionPiece == Queen;
+        if (!inCheck && !capture && !queenPromo) continue;
+
+        int s = 0;
+        if (capture)    s += PIECE_VALUES[m.pieceEatenType] * 16 - PIECE_VALUES[m.pieceType];
+        if (queenPromo) s += 9000;
+        mv[n] = m;
+        sc[n] = s;
+        n++;
+    }
+
+    for (int i = 0; i < n; i++) {
+        int best = i;
+        for (int j = i + 1; j < n; j++)
+            if (sc[j] > sc[best]) best = j;
+        std::swap(mv[i], mv[best]);
+        std::swap(sc[i], sc[best]);
+
+        board.makeMove(mv[i]);
+        int score = quiesce(board, alpha, beta, qply + 1);
+        board.unmakeMove(mv[i]);
+
+        if (maximizing) {
+            value = std::max(value, score);
+            alpha = std::max(alpha, value);
+            if (alpha >= beta) break;
+        } else {
+            value = std::min(value, score);
+            beta = std::min(beta, value);
+            if (beta <= alpha) break;
+        }
+    }
+    return value;
+
 }
